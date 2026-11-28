@@ -10,7 +10,7 @@ Start:   python server.py                    (UDP-Port 27015)
 Der Server verwaltet Räume (ein Host + bis zu 3 Mitspieler) und leitet
 Lobby-Nachrichten (zuverlässig) und Renndaten (Data Sharing, unzuverlässig) weiter.
 """
-import socket, struct, sys, time, select, argparse, heapq, random, json, subprocess, shutil, os
+import socket, struct, sys, time, select, argparse, heapq, random, json, subprocess, shutil, os, threading
 
 ap = argparse.ArgumentParser(description="Cars Race-O-Rama Online Server")
 ap.add_argument("port", nargs="?", type=int, default=27015)
@@ -20,6 +20,8 @@ ap.add_argument("--jitter", type=float, default=0, help="zufällige Schwankung i
 ap.add_argument("--loss", type=float, default=0, help="Paketverlust in Prozent je Richtung")
 ap.add_argument("--logdir", default=None, help="Ordner für server_log.txt / server_portlog.txt")
 ap.add_argument("--spike", type=float, default=0, help="WLAN-Aussetzer: so viele pro Minute und Spieler (je 0,2-1,5 s alles verzögert)")
+ap.add_argument("--lobby", default=None, help="Online-Lobby (https://...workers.dev): Raum ohne VPN anbieten")
+ap.add_argument("--private", action="store_true", help="mit --lobby: nicht in der öffentlichen Liste, nur per Raumcode")
 ARGS = ap.parse_args()
 PORT = ARGS.port
 SIM = ARGS.lag > 0 or ARGS.jitter > 0 or ARGS.loss > 0 or ARGS.spike > 0
@@ -261,8 +263,153 @@ def hist_reply(data, addr):
     res = res[-100:]
     try: sock.sendto(HIST_RES + json.dumps({"sid": SERVER_SID, "races": res}).encode("utf-8"), addr)
     except OSError: pass
+# ---- Online-Lobby: STUN + WebSocket zum Lobby-Worker + UDP Hole Punching (nur Standardbibliothek) ----
+PUNCH = b"RORM-PUNCH"
+STUN_MAGIC = 0x2112A442
+STUN_SERVERS = [("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302)]
+if os.environ.get("RORM_STUN"):    # nur für Tests
+    STUN_SERVERS = [(os.environ["RORM_STUN"].split(":")[0], int(os.environ["RORM_STUN"].split(":")[1]))]
+lobby_state = {"public": None, "code": None, "tid": None, "status": "verbinde"}
+def stun_parse(data):
+    if len(data) < 20 or struct.unpack_from(">HHI", data)[0] != 0x0101: return None
+    if struct.unpack_from(">I", data, 4)[0] != STUN_MAGIC: return None
+    o, end = 20, min(len(data), 20 + struct.unpack_from(">H", data, 2)[0])
+    while o + 4 <= end:
+        at, al = struct.unpack_from(">HH", data, o); v = data[o + 4:o + 4 + al]
+        if at in (0x0020, 0x8020) and len(v) >= 8 and v[1] == 1:
+            port = struct.unpack_from(">H", v, 2)[0] ^ (STUN_MAGIC >> 16)
+            return socket.inet_ntoa(struct.pack(">I", struct.unpack_from(">I", v, 4)[0] ^ STUN_MAGIC)), port
+        o += 4 + ((al + 3) & ~3)
+    return None
+def stun_send():
+    tid = os.urandom(12); lobby_state["tid"] = tid
+    for host, port in STUN_SERVERS:
+        try: sock.sendto(struct.pack(">HHI", 1, 0, STUN_MAGIC) + tid, (socket.gethostbyname(host), port))
+        except OSError: pass
+def lobby_write_status():
+    try:
+        with open(os.path.join(_HERE, "lobby_status.json"), "w", encoding="utf-8") as f:
+            json.dump({"code": lobby_state["code"], "status": lobby_state["status"], "public": not ARGS.private,
+                       "addr": lobby_state["public"], "time": time.time()}, f)
+    except OSError: pass
+class MiniWS:
+    """Minimaler WebSocket-Client (Text-Frames) über TLS - reicht für die Lobby."""
+    def __init__(self, url):
+        import ssl, base64, urllib.parse
+        u = urllib.parse.urlparse(url.replace("https://", "wss://").replace("http://", "ws://"))
+        host, port = u.hostname, u.port or (443 if u.scheme == "wss" else 80)
+        raw = socket.create_connection((host, port), timeout=15)
+        self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if u.scheme == "wss" else raw
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET {u.path or '/'} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nUser-Agent: RORM-Server\r\n\r\n").encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            c = self.s.recv(1024)
+            if not c: raise OSError("Lobby: Verbindung abgelehnt")
+            head += c
+        if b" 101 " not in head.split(b"\r\n")[0]: raise OSError("Lobby: " + head.split(b"\r\n")[0].decode(errors="replace"))
+        self.buf = head.split(b"\r\n\r\n", 1)[1]
+        self.lock = threading.Lock()
+    def send(self, text, op=1):
+        b = text.encode() if isinstance(text, str) else text
+        mask = os.urandom(4)
+        hdr = bytes([0x80 | op]) + (bytes([0x80 | len(b)]) if len(b) < 126 else bytes([0x80 | 126]) + struct.pack(">H", len(b)))
+        with self.lock: self.s.sendall(hdr + mask + bytes(x ^ mask[i & 3] for i, x in enumerate(b)))
+    def _need(self, n):
+        while len(self.buf) < n:
+            c = self.s.recv(4096)
+            if not c: raise OSError("Lobby: Verbindung getrennt")
+            self.buf += c
+    def recv(self):
+        while True:
+            self._need(2); op, ln = self.buf[0] & 15, self.buf[1] & 127; o = 2
+            if ln == 126: self._need(4); ln = struct.unpack_from(">H", self.buf, 2)[0]; o = 4
+            elif ln == 127: self._need(10); ln = struct.unpack_from(">Q", self.buf, 2)[0]; o = 10
+            self._need(o + ln); data, self.buf = self.buf[o:o + ln], self.buf[o + ln:]
+            if op == 8: raise OSError("Lobby: Verbindung geschlossen")
+            if op == 9: self.send(data, 10); continue
+            if op == 1: return data.decode(errors="replace")
+    def close(self):
+        try: self.s.close()
+        except OSError: pass
+lobby_ws = [None]
+def lobby_players(n):
+    lobby_state["players"] = n          # wird vom Lobby-Thread gesendet (SSL-Socket nur aus einem Thread)
+def punch(addr):
+    def run():
+        for _ in range(25):                     # ~5 s lang, bis die Gegenseite durch ist
+            try: sock.sendto(PUNCH, addr)
+            except OSError: pass
+            time.sleep(0.2)
+    threading.Thread(target=run, daemon=True).start()
+def lobby_thread():
+    import urllib.parse
+    url = ARGS.lobby.rstrip("/") + "/host"
+    lan = None
+    try:
+        t = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); t.connect(("1.1.1.1", 80)); lan = t.getsockname()[0]; t.close()
+    except OSError: pass
+    backoff = 5
+    while True:
+        # öffentliche Adresse des Server-Sockets (gleiche Router-Zuordnung wie später fürs Spiel)
+        lobby_state["public"] = None
+        for _ in range(6):
+            stun_send(); time.sleep(0.5)
+            if lobby_state["public"]: break
+        if not lobby_state["public"]:
+            lobby_state["status"] = "keine öffentliche Adresse (STUN)"; lobby_write_status()
+            log("Lobby: öffentliche Adresse nicht ermittelbar (STUN) - neuer Versuch später"); time.sleep(60); continue
+        try:
+            ws = MiniWS(url); lobby_ws[0] = ws
+            ip, port = lobby_state["public"]
+            ws.send(json.dumps({"t": "host", "name": SERVER_NAME, "ip": ip, "port": port, "lan": lan, "lport": sock.getsockname()[1], "ver": MOD_VER,
+                                "players": sum(len(r.members) for r in rooms.values()), "max": 4, "public": not ARGS.private}))
+            backoff = 5
+            ws.s.settimeout(3)
+            last_stun = last_ping = time.time(); sent_n = None
+            while True:
+                if lobby_state["code"] and lobby_state.get("players") is not None and lobby_state["players"] != sent_n:
+                    sent_n = lobby_state["players"]; ws.send(json.dumps({"t": "players", "n": sent_n}))
+                try:
+                    msg = ws.recv()
+                except socket.timeout:
+                    if time.time() - last_ping < 30: continue
+                    last_ping = time.time()
+                    ws.send(b"", 9)                      # WebSocket-Protokoll-Ping: zählt bei Cloudflare nicht als Anfrage
+                    if time.time() - last_stun > 120:    # Router-Zuordnung prüfen (kann sich ändern)
+                        last_stun = time.time(); old = lobby_state["public"]; stun_send(); time.sleep(1.5)
+                        if lobby_state["public"] and lobby_state["public"] != old:
+                            ip, port = lobby_state["public"]
+                            ws.send(json.dumps({"t": "host", "name": SERVER_NAME, "ip": ip, "port": port, "lan": lan,
+                                                "ver": MOD_VER, "max": 4, "public": not ARGS.private}))
+                    continue
+                if msg == "pong": continue
+                try: m = json.loads(msg)
+                except ValueError: continue
+                if m.get("t") == "room":
+                    lobby_state["code"] = m.get("code"); lobby_state["status"] = "online"; lobby_write_status()
+                    log(f"Lobby: Raum online - Code {m.get('code')} ({'nur per Code' if ARGS.private else 'öffentlich gelistet'})")
+                elif m.get("t") == "join":
+                    a = (str(m.get("ip")), int(m.get("port", 0)))
+                    log(f"Lobby: {m.get('name') or 'Spieler'} tritt bei von {a[0]}:{a[1]} - öffne Verbindung")
+                    punch(a)
+                elif m.get("t") == "error":
+                    log(f"Lobby: Fehler {m.get('error')}")
+        except Exception as e:
+            lobby_ws[0] = None; lobby_state["code"] = None; lobby_state["status"] = f"getrennt ({e})"; lobby_write_status()
+            log(f"Lobby: {e} - neuer Versuch in {backoff} s")
+            time.sleep(backoff); backoff = min(backoff * 2, 300)
 def recv_dgram(data, addr):
     global sim_n
+    if data[:len(PUNCH)] == PUNCH:          # Hole Punching: Gegenseite ist durch -> bestätigen
+        try: sock.sendto(PUNCH, addr)
+        except OSError: pass
+        return
+    if len(data) >= 20 and lobby_state["tid"] and data[8:20] == lobby_state["tid"]:
+        r = stun_parse(data)
+        if r: lobby_state["public"] = r
+        return
     if data[:len(INFO_REQ)] == INFO_REQ: info_reply(addr); return      # Server-Suche: nicht durch den Lag-Simulator
     if data[:len(HIST_REQ)] == HIST_REQ: hist_reply(data, addr); return
     if not SIM: on_datagram(data, addr); return
@@ -491,7 +638,11 @@ except Exception:
     log("Tailscale-Abfrage fehlgeschlagen")
 if SIM: log(f"SIMULATION aktiv: +{ARGS.lag:.0f} ms Ping, +-{ARGS.jitter:.0f} ms Schwankung, {ARGS.loss:.1f} % Verlust je Richtung"
             + (f", {ARGS.spike:.0f} WLAN-Aussetzer/min je Spieler" if ARGS.spike else ""))
+if ARGS.lobby:
+    lobby_write_status()
+    threading.Thread(target=lobby_thread, daemon=True, name="lobby").start()
 last_status = time.time()
+last_players = 0
 while True:
     r, _, _ = select.select([sock], [], [], 0.002)
     if r:
@@ -521,6 +672,9 @@ while True:
             send_dgram(b'CR' + bytes([PROTO_VER, 0]) + struct.pack('<HHH', 0, 0, 0) + struct.pack('<BBHHH', M_RESET, 0, 0, 2, c.id), addr)
             continue
         flush(c)
+    if ARGS.lobby:
+        n_pl = len(clients)
+        if n_pl != last_players: last_players = n_pl; lobby_players(n_pl)
     if now - last_status > 30 and rooms:
         last_status = now
         for r in rooms.values():

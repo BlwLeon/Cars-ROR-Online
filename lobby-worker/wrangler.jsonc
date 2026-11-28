@@ -1,0 +1,12 @@
+{
+  // Öffentliche Lobby + Vermittlung für Race-O-Rama Online (Cloudflare Workers Free reicht)
+  // Deploy:  npx wrangler deploy   (im Ordner lobby-worker)
+  "name": "rorm-lobby",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": {
+    "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
+  "observability": { "enabled": false }
+}

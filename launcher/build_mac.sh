@@ -40,7 +40,7 @@ rm -rf build-mac dist-mac
   --add-data "ui:ui" --add-data "assets/melonDS.default.toml:assets" \
   --add-data "core/patch_rom.py:core" --add-data "core/blzlib.py:core" \
   --add-data "$REPO/patch/net.elf:mod" --add-data "$REPO/server/server.py:server" \
-  --collect-all sdl2dll --distpath dist-mac --workpath build-mac main.py
+  --hidden-import ssl --collect-all sdl2dll --distpath dist-mac --workpath build-mac main.py
 
 APPDIR="dist-mac/RORM Online.app"
 ditto "$MEL/melonDS.app" "$APPDIR/Contents/Resources/melonDS.app"

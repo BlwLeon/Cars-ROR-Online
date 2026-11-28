@@ -192,3 +192,6 @@ ol.intro li span b { color: var(--text); }
 ol.intro li .btn { padding: 7px 14px; font-size: 13px; }
 .linkbtn { all: unset; cursor: pointer; font-size: 12px; color: var(--muted); padding: 0 6px; }
 .linkbtn:hover { color: var(--text); text-decoration: underline; }
+
+.chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 6px 0; cursor: pointer; }
+.chk input { accent-color: var(--accent, #ffbf3c); width: 15px; height: 15px; }

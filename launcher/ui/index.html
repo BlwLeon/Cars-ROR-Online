@@ -70,6 +70,18 @@
         <div id="srvList"><div class="empty" data-i="srv_not_searched"></div></div>
         <div class="msg info" id="tsHint"></div>
       </div>
+      <div class="card" id="lobbyCard" style="margin-top:16px;display:none">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <h2 style="margin:0" data-i="lob_title"></h2>
+          <button class="btn" id="btnRooms"><svg><use href="#i-search"/></svg><span data-i="lob_refresh"></span></button>
+        </div>
+        <p class="muted small" style="margin:0 0 12px" data-i="lob_sub"></p>
+        <div id="roomList"><div class="empty" data-i="lob_not_loaded"></div></div>
+        <div class="row" style="align-items:flex-end;margin-top:14px">
+          <label class="f" style="width:140px"><span data-i="lob_code"></span><input type="text" id="roomCode" maxlength="4" inputmode="numeric" placeholder="1234"></label>
+          <button class="btn primary" id="btnJoinRoom" data-i="lob_join"></button>
+        </div>
+      </div>
       <div class="grid2" style="margin-top:16px">
         <div class="card">
           <h2 data-i="srv_manual"></h2>
@@ -82,11 +94,16 @@
         <div class="card">
           <h2 data-i="host_title"></h2>
           <label class="f"><span data-i="host_name"></span><input type="text" id="hostNameIn" maxlength="32"></label>
+          <div id="hostOnlineOpts" style="display:none;margin-top:10px">
+            <label class="chk"><input type="checkbox" id="hostOnline" checked> <span data-i="host_online"></span></label>
+            <label class="chk"><input type="checkbox" id="hostPrivate"> <span data-i="host_private"></span></label>
+          </div>
           <div class="row" style="margin-top:14px">
             <button class="btn primary" id="btnHost"><svg><use href="#i-wave"/></svg><span data-i="host_start"></span></button>
             <button class="btn danger" id="btnStopHost" style="display:none" data-i="host_stop"></button>
           </div>
           <p class="muted small" id="hostInfo" style="margin:12px 0 0" data-ih="host_info"></p>
+          <div class="msg info" id="lobbyHostInfo" style="margin-top:10px"></div>
         </div>
       </div>
     </section>

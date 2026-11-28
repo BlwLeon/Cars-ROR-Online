@@ -1,0 +1,137 @@
+// Race-O-Rama Online – Lobby & NAT-Vermittlung (Cloudflare Worker + 1 Durable Object)
+//
+// Sparsam mit dem Free-Kontingent (100.000 Anfragen/Tag, das Konto teilt sich das mit anderen Projekten):
+//  * Hosts halten EINE WebSocket-Verbindung offen. Lebenszeichen ("ping") beantwortet Cloudflare automatisch,
+//    ohne das Objekt zu wecken -> kostet nichts. Ein Raum verschwindet, sobald seine Verbindung abreißt.
+//  * Clients fragen die Raumliste nur auf Knopfdruck ab (GET /rooms) und melden sich zum Beitreten einmal
+//    (POST /join). Pro Beitritt also 2 Anfragen.
+//  * Nichts wird gespeichert (kein KV/SQL-Schreiben): Raumdaten hängen an der WebSocket-Verbindung.
+//
+// Ablauf Beitritt (UDP Hole Punching):
+//  1. Host-Server ermittelt per STUN seine öffentliche UDP-Adresse und meldet sie über den WebSocket.
+//  2. Client ermittelt seine eigene per STUN und schickt sie mit POST /join {code, ip, port}.
+//  3. Lobby schickt dem Host {"t":"join", ip, port} und antwortet dem Client mit der Host-Adresse.
+//  4. Beide senden sich gleichzeitig UDP-Pakete -> beide Router öffnen die Verbindung.
+
+import { DurableObject } from "cloudflare:workers";
+
+const MAX_ROOMS = 200;
+const VERSION_RE = /^[A-Za-z0-9.\-]{1,24}$/;
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+const clean = (s, max) => String(s ?? "").replace(/[^\p{L}\p{N} ._\-!?]/gu, "").slice(0, max);
+const validIp = (s) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split(".").every((n) => +n <= 255);
+const validPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!["/host", "/rooms", "/join"].includes(url.pathname)) {
+      return new Response("Race-O-Rama Online lobby", { status: 404 });   // keine DO-Anfrage
+    }
+    return env.LOBBY.getByName("global").fetch(request);
+  },
+};
+
+export class Lobby extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  rooms() {
+    const out = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a && a.code && a.ip) out.push({ ws, a });
+    }
+    return out;
+  }
+
+  newCode() {
+    const used = new Set(this.rooms().map((r) => r.a.code));
+    for (let i = 0; i < 50; i++) {
+      const c = String(Math.floor(1000 + Math.random() * 9000));
+      if (!used.has(c)) return c;
+    }
+    return null;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const cfIp = request.headers.get("cf-connecting-ip") || "";
+
+    if (url.pathname === "/host") {
+      if (request.headers.get("Upgrade") !== "websocket") return json({ error: "websocket expected" }, 426);
+      if (this.ctx.getWebSockets().length >= MAX_ROOMS) return json({ error: "lobby full" }, 503);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ code: null, cfIp });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    if (url.pathname === "/rooms" && request.method === "GET") {
+      const ver = url.searchParams.get("ver") || "";
+      const list = this.rooms()
+        .filter((r) => r.a.public && (!ver || r.a.ver === ver))
+        .map((r) => ({ code: r.a.code, name: r.a.name, players: r.a.players, max: r.a.max, ver: r.a.ver }));
+      return json({ rooms: list });
+    }
+
+    if (url.pathname === "/join" && request.method === "POST") {
+      let b;
+      try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+      const code = String(b.code || "");
+      const ip = validIp(String(b.ip || "")) ? String(b.ip) : cfIp;   // Fallback: Adresse laut Cloudflare
+      const port = Number(b.port);
+      if (!validIp(ip) || !validPort(port)) return json({ error: "bad address" }, 400);
+      const room = this.rooms().find((r) => r.a.code === code);
+      if (!room) return json({ error: "room not found" }, 404);
+      if (room.a.ver && b.ver && room.a.ver !== b.ver) return json({ error: "version", host_ver: room.a.ver }, 409);
+      try { room.ws.send(JSON.stringify({ t: "join", ip, port, name: clean(b.name, 10) })); }
+      catch { return json({ error: "host gone" }, 410); }
+      return json({ ip: room.a.ip, port: room.a.port, lan: room.a.lan || null, lport: room.a.lport || 27015, name: room.a.name });
+    }
+
+    return json({ error: "not found" }, 404);
+  }
+
+  // Nachrichten des Hosts: {"t":"host", name, ip, port, lan, players, max, ver, public}  |  {"t":"players", n}
+  async webSocketMessage(ws, message) {
+    if (typeof message !== "string" || message.length > 1024) return;
+    let m;
+    try { m = JSON.parse(message); } catch { return; }
+    const a = ws.deserializeAttachment() || {};
+    if (m.t === "host") {
+      const ip = validIp(String(m.ip || "")) ? String(m.ip) : a.cfIp;
+      const port = Number(m.port);
+      if (!validIp(ip) || !validPort(port)) { ws.send(JSON.stringify({ t: "error", error: "bad address" })); return; }
+      if (!a.code) a.code = this.newCode();
+      if (!a.code) { ws.send(JSON.stringify({ t: "error", error: "lobby full" })); return; }
+      Object.assign(a, {
+        ip, port,
+        lan: typeof m.lan === "string" && validIp(m.lan) ? m.lan : null,
+        lport: validPort(Number(m.lport)) ? Number(m.lport) : 27015,
+        name: clean(m.name, 32) || "Room",
+        players: Math.max(0, Math.min(4, Number(m.players) || 0)),
+        max: Math.max(2, Math.min(4, Number(m.max) || 4)),
+        ver: VERSION_RE.test(String(m.ver || "")) ? String(m.ver) : "",
+        public: m.public !== false,
+      });
+      ws.serializeAttachment(a);
+      ws.send(JSON.stringify({ t: "room", code: a.code, ip, port }));
+    } else if (m.t === "players" && a.code) {
+      a.players = Math.max(0, Math.min(4, Number(m.n) || 0));
+      ws.serializeAttachment(a);
+    }
+  }
+
+  async webSocketClose(ws, code, reason) {
+    try { ws.close(code, reason); } catch {}
+  }
+}

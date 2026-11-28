@@ -72,12 +72,38 @@ def host_running():
     return _host is not None and _host.poll() is None
 
 
-def start_host(name):
-    """Öffnet den Server in einer eigenen Konsole (wie Server_starten.bat)."""
-    global _host
+def _server_dir():
+    if paths.MAC and paths.FROZEN:
+        return paths.SERVER_LOG_DIR
+    return os.path.dirname(paths.SERVER_EXE if os.path.exists(paths.SERVER_EXE) else paths.SERVER_PY)
+
+
+def lobby_status():
+    """Stand des eigenen Servers bei der Online-Lobby (schreibt der Server nach lobby_status.json)."""
+    if not host_running() or not _host_lobby:
+        return None
+    try:
+        with open(os.path.join(_server_dir(), "lobby_status.json"), encoding="utf-8") as f:
+            st = json.load(f)
+        return st if st.get("time", 0) >= _host_started - 1 else {"status": "verbinde"}
+    except (OSError, ValueError):
+        return {"status": "verbinde"}
+
+
+_host_lobby = False
+_host_started = 0.0
+
+
+def start_host(name, lobby=None, private=False):
+    """Öffnet den Server in einer eigenen Konsole (wie Server_starten.bat).
+    lobby: URL der Online-Lobby -> Raum wird ohne VPN über Raumcode/Liste angeboten."""
+    global _host, _host_lobby, _host_started
     if host_running():
         return _host.pid
     args = ["--name", name] if name else []
+    _host_lobby, _host_started = bool(lobby), time.time()
+    if lobby:
+        args += ["--lobby", lobby] + (["--private"] if private else [])
     if paths.MAC and paths.FROZEN:
         # macOS: der Launcher startet sich selbst als Server (im Hintergrund, Log in Application Support/server)
         cmd = [sys.executable, "--server"] + args + ["--logdir", paths.SERVER_LOG_DIR]

@@ -39,7 +39,11 @@ async function refresh() {
   $("#srvDot").className = "dot " + (!ST.srv_checked ? "warn" : ST.srv_online ? "ok" : "bad");
   $("#srvState").textContent = !ST.srv_checked ? "…" : ST.srv_online ? t("srv_online", { p: ST.srv_ping }) : t("srv_offline");
   $("#heroServer").textContent = s.name || "–";
-  $("#heroAddr").textContent = `${s.address}:${s.port}`;
+  $("#heroAddr").textContent = s.lobby ? t("lob_hero", { c: s.lobby }) : `${s.address}:${s.port}`;
+  $("#lobbyCard").style.display = ST.lobby ? "" : "none";
+  $("#hostOnlineOpts").style.display = ST.lobby ? "" : "none";
+  if (document.activeElement !== $("#hostPrivate")) $("#hostPrivate").checked = !!ST.lobby_private;
+  showLobbyHost();
   $("#hostPill").style.display = ST.hosting ? "" : "none";
   $("#hostName").textContent = ST.server_name;
   $("#btnStopHost").style.display = ST.hosting ? "" : "none";
@@ -140,13 +144,52 @@ $("#btnManual").onclick = async () => {
   toast(r.online === false ? t("srv_applied_off") : t("srv_applied"), r.online === false); refresh();
 };
 $("#btnHost").onclick = async () => {
-  const r = await api.host($("#hostNameIn").value.trim());
+  const r = await api.host($("#hostNameIn").value.trim(), ST.lobby && $("#hostOnline").checked);
   if (r.tailscale_ip) $("#hostInfo").innerHTML = t("host_running_ts", { ip: esc(r.tailscale_ip) });
   else $("#hostInfo").textContent = t("host_running_nots");
   if (r.addrs && r.addrs.length) $("#hostInfo").innerHTML += "<br>" + t("host_addrs", { list: r.addrs.map(x => "<b>" + esc(x.ip) + "</b>" + (x.name ? " (" + esc(x.name) + ")" : "")).join(", ") });
   toast(r.ok ? t("host_started") : t("host_failed"), !r.ok);
   setTimeout(() => { refresh(); search(); }, 900);
 };
+// ---------------- Online-Lobby (ohne VPN) ----------------
+let rooms = [];
+function showLobbyHost() {
+  const L = ST.lobby_host, el = $("#lobbyHostInfo");
+  if (!el) return;
+  el.className = "msg info" + (ST.hosting && L ? " on" : "");
+  if (!ST.hosting || !L) return;
+  el.innerHTML = L.code ? t(L.public ? "lob_host_code" : "lob_host_code_priv", { c: esc(L.code) })
+    : L.status === "verbinde" ? t("lob_host_wait") : t("lob_host_err", { e: esc(L.status || "?") });
+}
+function roomRow(r, i) {
+  const sel = ST.server && ST.server.lobby === r.code;
+  return `<div class="srv ${sel ? "sel" : ""}" data-i="${i}">
+    <div class="ic"><svg><use href="#i-server"/></svg></div>
+    <div class="nm"><b>${esc(r.name)}</b><span>${esc(t("lob_row", { c: r.code, p: r.players, m: r.max }))}</span></div>
+    <button class="btn">${sel ? t("srv_selected") : t("lob_join")}</button></div>`;
+}
+async function loadRooms() {
+  const b = $("#btnRooms"); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + esc(t("srv_searching"));
+  const r = await api.lobby_rooms();
+  b.disabled = false; b.innerHTML = '<svg><use href="#i-search"/></svg>' + esc(t("lob_refresh"));
+  if (!r.ok) { $("#roomList").innerHTML = `<div class="empty">${esc(r.msg)}</div>`; return; }
+  rooms = r.rooms || [];
+  $("#roomList").innerHTML = rooms.length ? rooms.map(roomRow).join("") : `<div class="empty">${esc(t("lob_none"))}</div>`;
+  $$("#roomList .srv").forEach(el => el.onclick = () => joinRoom(rooms[+el.dataset.i].code, rooms[+el.dataset.i].name));
+}
+async function joinRoom(code, name) {
+  const b = $("#btnJoinRoom"); b.disabled = true; const old = b.textContent; b.innerHTML = '<span class="spin"></span>' + esc(t("lob_joining"));
+  const r = await api.join_room(code, name || "");
+  b.disabled = false; b.textContent = old;
+  if (!r.ok) return toast(r.msg, true);
+  toast(t("lob_joined", { c: code })); await refresh();
+  if (rooms.length) { $("#roomList").innerHTML = rooms.map(roomRow).join(""); }
+}
+$("#btnRooms").onclick = loadRooms;
+$("#btnJoinRoom").onclick = () => { const c = $("#roomCode").value.trim(); if (c) joinRoom(c); };
+$("#roomCode").onkeydown = e => { if (e.key === "Enter") $("#btnJoinRoom").click(); };
+$("#hostPrivate").onchange = e => api.set_lobby_private(e.target.checked);
+
 $("#btnStopHost").onclick = async () => { await api.stop_host(); toast(t("host_stopped")); refresh(); $("#hostInfo").innerHTML = t("host_info"); };
 
 // ---------------- Einstellungen: Tasten ----------------
@@ -356,7 +399,8 @@ else window.addEventListener("pywebviewready", bootOnce);
 // Vorschau im Browser (ohne Python): Beispieldaten
 const MOCK = (() => {
   const P = { state: { version: "1.0.0-beta1", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
-    lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true } };
+    lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true,
+    lobby: true, lobby_host: location.hash.includes("host") ? { code: "4821", public: true, status: "online" } : null } };
   const keys = ["A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"];
   const kb = { A: 88, B: 90, X: 83, Y: 65, L: 81, R: 87, Start: 0x01000004, Select: 0x01000003, Up: 0x01000013, Down: 0x01000015, Left: 0x01000012, Right: 0x01000014, HK_FullscreenToggle: 0x0100003A, HK_SwapScreens: 0x01000001 };
   const pl = (n, p, tm, me) => ({ name: n, place: p, me, time_cs: tm, best_cs: Math.round(tm / 3.2), laps_cs: [Math.round(tm / 3), Math.round(tm / 3.1), Math.round(tm / 2.9)], dnf: p === 4 });
@@ -369,6 +413,8 @@ const MOCK = (() => {
     search_servers: async () => (await new Promise(r => setTimeout(r, 300)), { ok: true, tailscale: true, servers: [
       { name: "DESKTOP-NICO", ip: "127.0.0.1", local: true, device: "dieser PC", ping_ms: 2, mod: "R10", port: 27015, rooms: [{ players: 2, max: 4, open: true }] },
       { name: "Max-PC", ip: "100.92.38.1", local: false, device: "max-pc", ping_ms: 24, mod: "R10", port: 27015, rooms: [] }] }),
+    lobby_rooms: async () => ({ ok: true, rooms: [{ code: "4821", name: "Max-PC", players: 2, max: 4, ver: "R14" }] }),
+    join_room: async () => ({ ok: true, online: true }), set_lobby_private: async v => v,
     select_server: async () => ({ ok: true }), host: async () => ({ ok: true, tailscale_ip: "100.110.179.120" }), stop_host: async () => ({ ok: true }),
     play: async () => ({ ok: true }),
     get_bindings: async () => ({ keyboard: kb, joystick: Object.fromEntries([...keys, "HK_FullscreenToggle", "HK_SwapScreens"].map((k, i) => [k, i < 6 ? i : -1])),

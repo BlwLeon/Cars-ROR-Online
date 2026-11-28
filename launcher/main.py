@@ -40,7 +40,7 @@ def _server_mode():
 _server_mode()
 _unblock_own_files()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import paths, settings, rom, melon, servers, save, history, pad, i18n  # noqa: E402
+from core import paths, settings, rom, melon, servers, save, history, pad, i18n, nat  # noqa: E402
 from core.i18n import T  # noqa: E402
 
 VERSION = "1.0.0-beta5"
@@ -61,6 +61,7 @@ class Api:
         pad.LOG = _plog
         self.srv_checked = 0.0
         self._hist_lock = threading.Lock()
+        self._relay = nat.ClientRelay(log=_plog)   # Online-Lobby: lokaler Weiterleiter zum Host
         threading.Thread(target=self._watch_server, daemon=True).start()
 
     def _watch_server(self):
@@ -111,6 +112,8 @@ class Api:
                 "server": s["server"], "server_name": s["server_name"] or os.environ.get("COMPUTERNAME", "Mein Server"),
                 "mac": s["mac"], "melon": os.path.exists(paths.MELON_EXE), "playing": melon.running(),
                 "hosting": servers.host_running(), "pad": pad.available(), "pad_error": pad.ERROR, "crash": crash,
+                "lobby": bool(self._lobby_url()), "lobby_private": s.get("lobby_private", False),
+                "lobby_host": servers.lobby_status(), "lobby_room": s["server"].get("lobby"),
                 "srv_online": self.srv_info is not None, "srv_checked": self.srv_checked > 0,
                 "srv_players": (self.srv_info or {}).get("players"), "srv_ping": (self.srv_info or {}).get("ping_ms")}
 
@@ -169,18 +172,67 @@ class Api:
             rom.resolve(address)
         except OSError:
             return {"ok": False, "msg": T("addr_unknown", a=address)}
+        self._relay.stop()
         self.s["server"] = {"name": name or address, "address": address.strip(), "port": int(port)}
         settings.save(self.s)
         self.srv_info = servers.probe(address, port)
         return {"ok": True, "online": self.srv_info is not None}
 
-    def host(self, name):
+    # ---------- Online-Lobby (ohne VPN) ----------
+    def _lobby_url(self):
+        return (self.s.get("lobby_url") or nat.LOBBY_DEFAULT).strip()
+
+    def lobby_rooms(self):
+        """Öffentliche Räume - nur auf Knopfdruck (spart Anfragen beim kostenlosen Worker-Kontingent)."""
+        if not self._lobby_url():
+            return {"ok": False, "msg": T("lobby_none")}
+        try:
+            return {"ok": True, "rooms": nat.rooms(self._lobby_url(), nat.MOD_VER)}
+        except Exception as e:
+            return {"ok": False, "msg": T("lobby_unreachable", e=e)}
+
+    def _join(self, code):
+        ok, err = self._relay.join(self._lobby_url(), code, nat.MOD_VER, self._driver_name())
+        if ok:
+            return None
+        return T({"room not found": "lobby_err_room", "version": "lobby_err_ver", "stun": "lobby_err_stun",
+                  "punch": "lobby_err_punch"}.get(err, "lobby_err_other"), e=err)
+
+    def join_room(self, code, name=""):
+        code = "".join(ch for ch in str(code) if ch.isdigit())[:4]
+        if len(code) != 4:
+            return {"ok": False, "msg": T("lobby_err_code")}
+        if not self._lobby_url():
+            return {"ok": False, "msg": T("lobby_none")}
+        try:
+            err = self._join(code)
+        except Exception as e:
+            err = T("lobby_unreachable", e=e)
+        if err:
+            return {"ok": False, "msg": err}
+        self.s["server"] = {"name": name or T("lobby_room_n", c=code), "address": "127.0.0.1",
+                            "port": nat.RELAY_PORT, "lobby": code}
+        settings.save(self.s)
+        self.srv_info = servers.probe("127.0.0.1", nat.RELAY_PORT, timeout=2.0)
+        return {"ok": True, "online": self.srv_info is not None}
+
+    def set_lobby_private(self, on):
+        self.s["lobby_private"] = bool(on)
+        settings.save(self.s)
+        return self.s["lobby_private"]
+
+    def host(self, name, online=False):
         self.s["server_name"] = name
         settings.save(self.s)
-        servers.start_host(name)
+        lobby = self._lobby_url() if online else None
+        servers.start_host(name, lobby, self.s.get("lobby_private", False))
         time.sleep(0.8)
         ip = servers.tailscale_ip()
         if not self.s["server"]["address"] or self.s["server"]["address"] in ("", "127.0.0.1"):
+            self.s["server"] = {"name": name or "Mein Server", "address": "127.0.0.1", "port": 27015}
+            settings.save(self.s)
+        if self.s["server"].get("lobby"):          # wer selbst hostet, spielt auf dem eigenen Server
+            self._relay.stop()
             self.s["server"] = {"name": name or "Mein Server", "address": "127.0.0.1", "port": 27015}
             settings.save(self.s)
         addrs = [{"ip": a, "name": n} for a, _p, n in servers.local_ifaces() if a != ip]
@@ -211,6 +263,10 @@ class Api:
                 self.s["elf_hash"] = h
                 settings.save(self.s)
             srv = self.s["server"]
+            if srv.get("lobby") and not self._relay.running:     # Lobby-Raum: Verbindung (neu) aufbauen
+                err = self._join(srv["lobby"])
+                if err:
+                    return {"ok": False, "offline": True, "msg": err}
             info = servers.probe(srv["address"], srv["port"], timeout=2.0)
             self.srv_info = info
             if info is None:
