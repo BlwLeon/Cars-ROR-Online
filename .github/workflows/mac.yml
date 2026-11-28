@@ -32,6 +32,11 @@ jobs:
           ("$app" --server --logdir /tmp/srvtest &) ; sleep 8
           python3 -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(3);s.sendto(b'CRRO-INFO?',('127.0.0.1',27015));print(s.recvfrom(4096)[0][:200])"
           pkill -f "RORM Online" || true
+          # Online-Lobby: TLS-Verbindung zum Worker aus der gepackten App (Zertifikate!)
+          ("$app" --server --logdir /tmp/srvlobby --lobby https://rorm-lobby.jumboschreinerisduenn.workers.dev --private 27019 &) ; sleep 12
+          cat /tmp/srvlobby/lobby_status.json; echo
+          pkill -f "RORM Online" || true
+          python3 -c "import json,sys;st=json.load(open('/tmp/srvlobby/lobby_status.json'));sys.exit(0 if st.get('code') else 1)"
       - uses: actions/upload-artifact@v4
         with:
           name: RORM-Online-macos

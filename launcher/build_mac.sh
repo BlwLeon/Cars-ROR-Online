@@ -10,7 +10,7 @@ cd "$HERE"
 python3 -m venv .venv-mac
 PY="$HERE/.venv-mac/bin/python"
 "$PY" -m pip install -q --upgrade pip
-"$PY" -m pip install -q pywebview pysdl2 pysdl2-dll pyinstaller
+"$PY" -m pip install -q pywebview pysdl2 pysdl2-dll pyinstaller certifi
 
 # melonDS (offizielle macOS-Version) holen
 MEL="$HERE/melonDS-mac"
@@ -40,7 +40,7 @@ rm -rf build-mac dist-mac
   --add-data "ui:ui" --add-data "assets/melonDS.default.toml:assets" \
   --add-data "core/patch_rom.py:core" --add-data "core/blzlib.py:core" \
   --add-data "$REPO/patch/net.elf:mod" --add-data "$REPO/server/server.py:server" \
-  --hidden-import ssl --collect-all sdl2dll --distpath dist-mac --workpath build-mac main.py
+  --hidden-import ssl --hidden-import certifi --collect-data certifi --collect-all sdl2dll --distpath dist-mac --workpath build-mac main.py
 
 APPDIR="dist-mac/RORM Online.app"
 ditto "$MEL/melonDS.app" "$APPDIR/Contents/Resources/melonDS.app"

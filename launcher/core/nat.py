@@ -95,11 +95,22 @@ def local_ip():
 
 
 # ---------------- Lobby (HTTP) ----------------
+def ssl_context():
+    """TLS-Kontext mit Zertifikaten. Das in die Mac-App gepackte Python findet die Zertifikate des Systems nicht
+    ("unable to get local issuer certificate") -> mitgeliefertes certifi nehmen, wenn vorhanden."""
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
 def _http(url, data=None, timeout=6):
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
                                  headers={"content-type": "application/json", "user-agent": "RORM-Online"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl_context() if url.startswith("https") else None) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         try:

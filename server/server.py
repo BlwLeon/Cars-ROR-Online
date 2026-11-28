@@ -299,7 +299,14 @@ class MiniWS:
         u = urllib.parse.urlparse(url.replace("https://", "wss://").replace("http://", "ws://"))
         host, port = u.hostname, u.port or (443 if u.scheme == "wss" else 80)
         raw = socket.create_connection((host, port), timeout=15)
-        self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if u.scheme == "wss" else raw
+        if u.scheme == "wss":
+            try:                       # Mac-App: das gepackte Python kennt die System-Zertifikate nicht -> certifi
+                import certifi; ctx = ssl.create_default_context(cafile=certifi.where())
+            except Exception:
+                ctx = ssl.create_default_context()
+            self.s = ctx.wrap_socket(raw, server_hostname=host)
+        else:
+            self.s = raw
         key = base64.b64encode(os.urandom(16)).decode()
         self.s.sendall((f"GET {u.path or '/'} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                         f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nUser-Agent: RORM-Server\r\n\r\n").encode())
