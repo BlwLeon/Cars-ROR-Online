@@ -30,6 +30,7 @@ struct vdbg {
     u32 unrel_drop, rel_defer, pu_drop;     // verworfene unzuverl. Records, aufgeschobene zuverl. Port-Nachrichten
     u32 clk_ratio;                          // Zähler-Takte je Spiel-Frame x256 (Rennen: Spiel 30 fps, Zähler 60/s)
     u32 ds_shrink;                          // wie oft D wieder verkleinert wurde
+    u32 pred_n, pred_k, pred_skip;          // Vorausberechnung: angewendet, letzte Frames voraus, verworfen (Sprung)
 };
 __attribute__((section(".dbg2"), used)) struct vdbg g_v = { {'C','R','N','E','T','V','W','M'}, 1 };
 
@@ -205,6 +206,82 @@ static u8 ds_pre[4][PREH][40]; static u16 ds_pre_seq[4][PREH]; static u8 ds_pre_
 static void ds_pre_clear(void) { mset(ds_pre_ok, 0, sizeof ds_pre_ok); }
 static const u8 *ds_get(u32 aid, u16 s) {
     u32 i = s & (DSH - 1); return (ds_hok[aid][i] && ds_hseq[aid][i] == s) ? ds_hist[aid][i] : 0;
+}
+
+// ---- Vorausberechnung der Gegner (Dead Reckoning) ----
+// 20-Byte-Fahrzeugblock (Serialisierer 0x0206E5EC, Bits LSB zuerst): [0]7 Zähler | [7]2x(8 Winkel + 6 Neigung)
+// Ausrichtung | [35]x s19 | [54]y s16 | [70]z s19 (Position >> 7) | [89]Gas u3 | [92]Bremse u3 | [95]Lenkung s5 |
+// [100]4 Flags | [104]u32 Streckenmeter | [136]Runde s4 | [140]u8 Prüfsumme (= 79 x Zähler, Funktion 0x02061388).
+// Jede Konsole fährt nur ihr eigenes Auto; die anderen werden aus diesen Blöcken gezeichnet - im Lockstep D Frames
+// alt. Hier: Position aus dem neuesten echten Block + Tempo x fehlende Frames, Ausrichtung aus dem neuesten Block.
+// Zähler, Prüfsumme, Runde und Streckenmeter bleiben aus dem Lockstep-Block (Ablauf/Platzierung unverändert).
+#define PRED_MAX 12                 // höchstens so viele Frames vorausrechnen
+#define PRED_VMAX 200               // mehr Weg pro Frame = Sprung (Neustart, Rücksetzen) -> nicht vorausrechnen
+u32 net_pred_off(void);
+static u32 bget(const u8 *b, u32 pos, u32 w) {
+    u32 v = 0; for (u32 i = 0; i < w; i++) if ((b[(pos + i) >> 3] >> ((pos + i) & 7)) & 1) v |= 1u << i; return v;
+}
+static void bput(u8 *b, u32 pos, u32 w, u32 v) {
+    for (u32 i = 0; i < w; i++) {
+        u8 m = (u8)(1u << ((pos + i) & 7));
+        if ((v >> i) & 1) b[(pos + i) >> 3] |= m; else b[(pos + i) >> 3] &= (u8)~m;
+    }
+}
+static s32 sx(u32 v, u32 w) { return (s32)(v << (32 - w)) >> (32 - w); }
+static const u8 PRED_POS[3] = {35, 54, 70}, PRED_W[3] = {19, 16, 19};
+#define PRED_KICK 15                // Tempoänderung je Frame darüber = Stoß (Rammen, Wand): Tempo unzuverlässig
+#define PRED_HOLD 8                 // so viele Frames nach einem Stoß nicht vorausrechnen
+#define PRED_STEP 10                // gezeigte Position weicht je Frame höchstens so viel von "weiter mit Tempo" ab
+static s32 pred_d[4][3];            // zuletzt gezeigte Position je Gegner (für sanftes Nachführen)
+static u8 pred_hold[4], pred_ok[4]; static u16 pred_last[4];
+static s32 pred_pos(const u8 *b, u32 i) { return sx(bget(b, PRED_POS[i], PRED_W[i]), PRED_W[i]); }
+static void pred_apply(u32 aid, s32 ts, u8 *dst) {
+    if (ds_len != 20 || net_pred_off()) { pred_ok[aid] = 0; return; }
+    s32 nb = ts;
+    for (s32 s = ts + ds_D; s > ts; s--) if (ds_get(aid, (u16)s)) { nb = s; break; }
+    const u8 *b0 = ds_get(aid, (u16)nb), *b1 = ds_get(aid, (u16)(nb - 1)), *b2 = ds_get(aid, (u16)(nb - 2));
+    if (!b0 || !b1) { pred_ok[aid] = 0; return; }
+    s32 k = ts + (s32)ds_D - nb; if (k > PRED_MAX) k = PRED_MAX;
+    if ((u16)(ds_seq - pred_last[aid]) > 2) pred_ok[aid] = 0;   // Lücke (Pause, Übersprung): neu ansetzen
+    pred_last[aid] = ds_seq;
+    s32 v[3], v1[3], kick = 0;
+    for (u32 i = 0; i < 3; i++) {
+        s32 a = pred_pos(b0, i), c = pred_pos(b1, i);
+        v[i] = v1[i] = a - c;
+        if (v[i] > PRED_VMAX || v[i] < -PRED_VMAX) {        // Sprung (Neustart/Zurücksetzen): echte Position zeigen
+            g_v.pred_skip++; pred_ok[aid] = 0; pred_hold[aid] = PRED_HOLD; return;
+        }
+        if (b2) {
+            s32 v2 = c - pred_pos(b2, i);
+            if (v[i] - v2 > PRED_KICK || v2 - v[i] > PRED_KICK) kick = 1;
+            v[i] = v[i] + v2;                               // Mittel aus 2 Frames (x2)
+        } else v[i] *= 2;
+    }
+    if (kick) { pred_hold[aid] = PRED_HOLD; g_v.pred_skip++; }
+    else if (pred_hold[aid]) pred_hold[aid]--;
+    // Ziel = neueste echte Position + Tempo x fehlende Frames (nach einem Stoß: nur die echte Position).
+    // Gezeigt wird: letzte gezeigte Position + Tempo, davon höchstens PRED_STEP Richtung Ziel korrigiert.
+    // So springt ein gerammtes Auto nicht weg, und unregelmäßig ankommende Pakete ruckeln nicht.
+    for (u32 i = 0; i < 3; i++) {
+        s32 tgt = pred_pos(b0, i) + (pred_hold[aid] ? 0 : (v[i] * k) >> 1), x;
+        if (!pred_ok[aid]) x = tgt;
+        else if (pred_hold[aid]) {
+            // nach einem Stoß (z. B. Wand mit Vollgas): mit dem NEUEN Tempo weiter (meist ~0) und den Vorsprung
+            // je Frame halbieren - das Auto gleitet in ~5 Frames zurück, statt langsam oder ruckartig
+            s32 e = pred_d[aid][i] + v1[i];
+            x = e + ((tgt - e) >> 1);
+        } else {
+            s32 e = pred_d[aid][i] + (v[i] >> 1), d = tgt - e;
+            if (d > PRED_STEP) d = PRED_STEP; if (d < -PRED_STEP) d = -PRED_STEP;
+            x = e + d;
+        }
+        s32 lim = (1 << (PRED_W[i] - 1)) - 1; if (x > lim) x = lim; if (x < -lim) x = -lim;
+        pred_d[aid][i] = x;
+        bput(dst, PRED_POS[i], PRED_W[i], (u32)x);
+    }
+    pred_ok[aid] = 1;
+    bput(dst, 7, 28, bget(b0, 7, 28));          // Ausrichtung aus dem neuesten Block
+    g_v.pred_n++; g_v.pred_k = (u32)k;
 }
 
 static void port_event(u16 state, u8 aid) {     // state 7 = verbunden, 9 = getrennt
@@ -652,6 +729,7 @@ s32 vwm_hook_020A0E40(WMCallback cb, const u8 *bss, const u8 *ssid, s32 ps, s32 
 static u32 popc(u32 x) { u32 c = 0; while (x) { c += x & 1; x >>= 1; } return c; }
 s32 vwm_call_0202DE7C(u8 *info, u16 port, u16 bitmap, u16 datalen, s32 dbl) {      // WM_StartDataSharing
     (void)port; (void)dbl;
+    mset(pred_ok, 0, sizeof pred_ok); mset(pred_hold, 0, sizeof pred_hold);
     ds_active = 1; ds_len = datalen > 40 ? 40 : datalen; ds_bm = bitmap; ds_have = 0; ds_seq = 0; ds_waitcnt = 0; ds_hold = 0;
     mset(ds_hok, 0, sizeof ds_hok);
     for (int i = 0; i < 4; i++) { ds_peer_seq[i] = 0; ds_peer_rtt[i] = 0; ds_off[i] = 0; ds_skip[i] = 0; }
@@ -724,7 +802,10 @@ s32 vwm_call_0202E230(u8 *info, const u8 *send, u8 *set) {                      
         if (aid == me) b = ds_get(me, (u16)t);
         else if (ds_skip[aid]) b = (ds_have & (1u << aid)) ? ds_last[aid] : 0;
         else b = ds_get(aid, (u16)(t - ds_off[aid]));
-        if (b) { mcpy(dst, b, ds_len); recv |= 1u << aid; }
+        if (b) {
+            mcpy(dst, b, ds_len); recv |= 1u << aid;
+            if (aid != me && !ds_skip[aid]) pred_apply(aid, t - ds_off[aid], dst);
+        }
         else if (aid != me) missing |= 1u << aid;
     }
     if (missing) {

@@ -20,17 +20,19 @@ ap.add_argument("--jitter", type=float, default=0, help="zufällige Schwankung i
 ap.add_argument("--loss", type=float, default=0, help="Paketverlust in Prozent je Richtung")
 ap.add_argument("--logdir", default=None, help="Ordner für server_log.txt / server_portlog.txt")
 ap.add_argument("--spike", type=float, default=0, help="WLAN-Aussetzer: so viele pro Minute und Spieler (je 0,2-1,5 s alles verzögert)")
+ap.add_argument("--show-ips", action="store_true", help="Konsole zeigt IP-Adressen und MACs (Log-Datei enthält sie immer)")
 ap.add_argument("--lobby", default=None, help="Online-Lobby (https://...workers.dev): Raum ohne VPN anbieten")
 ap.add_argument("--private", action="store_true", help="mit --lobby: nicht in der öffentlichen Liste, nur per Raumcode")
 ARGS = ap.parse_args()
 PORT = ARGS.port
 SIM = ARGS.lag > 0 or ARGS.jitter > 0 or ARGS.loss > 0 or ARGS.spike > 0
 PROTO_VER = 2
-MOD_VER = "R14"                        # Stand der Mod (ROM-Patch + Server)
+MOD_VER = "R15"                        # Stand der Mod (ROM-Patch + Server)
 SERVER_NAME = (ARGS.name or socket.gethostname())[:32]
 SERVER_SID = "%08x" % random.getrandbits(32)        # erkennt denselben Server unter mehreren Adressen
 INFO_REQ, INFO_RES = b"CRRO-INFO?", b"CRRO-INFO!"   # "Fußabdruck" für Server-Suche / Launcher
 HIST_REQ, HIST_RES = b"CRRO-HIST?", b"CRRO-HIST!"   # Rennverlauf eines Spielers (MAC) für das Launcher-Profil
+MARK_REQ = b"CRRO-MARK "                             # Messfahrt (tools/ds_messfahrt.py): Abschnittsmarke
 HDR = 10
 M_HELLO, M_WELCOME, M_PING, M_PONG, M_RESET = 1, 2, 3, 4, 5
 M_HOST_OPEN, M_HOST_UPDATE, M_HOST_CLOSE, M_LIST_REQ, M_LIST = 16, 17, 18, 19, 20
@@ -80,11 +82,34 @@ def _no_quickedit():
     except Exception:
         pass
 _no_quickedit()
+# Konsole (und server_console.txt für die Konsole im Launcher): ohne IP-Adressen und MACs, Spieler mit Namen.
+# Die Log-Datei server_log.txt behält alles (zur Fehlersuche).
+try: CONF = open(os.path.join(_HERE, "server_console.txt"), "w", encoding="utf-8", buffering=1)
+except OSError: CONF = None
+import re as _re
+_RE_FROM = _re.compile(r"\s+von\s+\d{1,3}(?:\.\d{1,3}){3}:\d+")
+_RE_MOVE = _re.compile(r"\d{1,3}(?:\.\d{1,3}){3}:\d+\s*->\s*\d{1,3}(?:\.\d{1,3}){3}:\d+")
+_RE_PLAYER = _re.compile(r"#(\d+) \(([0-9A-F]{2}(?::[0-9A-F]{2}){5})\)")
+_RE_MAC = _re.compile(r"\b([0-9A-F]{2}(?::[0-9A-F]{2}){5})\b")
+def _name_of(m):
+    try: return names.get(bytes.fromhex(m.replace(":", "")))
+    except (ValueError, NameError): return None
+def public(msg):
+    if ARGS.show_ips: return msg
+    msg = _RE_FROM.sub("", msg)
+    msg = _RE_MOVE.sub("neue Adresse", msg)
+    msg = _RE_PLAYER.sub(lambda m: (_name_of(m.group(2)) or "Spieler") + f" (#{m.group(1)})", msg)
+    return _RE_MAC.sub(lambda m: _name_of(m.group(1)) or "Spieler", msg)
 def log(msg):
-    line = time.strftime("[%H:%M:%S] ") + msg
-    print(line, flush=True)
+    ts = time.strftime("[%H:%M:%S] ")
     if LOGF:
-        try: LOGF.write(line + "\n")
+        try: LOGF.write(ts + msg + "\n")
+        except OSError: pass
+    pub = ts + public(msg)
+    try: print(pub, flush=True)
+    except (OSError, ValueError): pass        # ohne Konsole (im Launcher gestartet)
+    if CONF:
+        try: CONF.write(pub + "\n")
         except OSError: pass
 def mac(b): return ":".join(f"{x:02X}" for x in b)
 
@@ -123,7 +148,11 @@ class Room:
         self.ug = bytes(d[16:16 + uglen])
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.bind(("0.0.0.0", PORT))
+try:
+    sock.bind(("0.0.0.0", PORT))
+except OSError as e:
+    log(f"FEHLER: UDP-Port {PORT} ist belegt - läuft schon ein Server (oder ein anderes Programm auf diesem Port)? ({e})")
+    sys.exit(2)
 
 # ---- Netzwerk-Simulator (Verzögerung / Schwankung / Verlust) ----
 sim_q = []      # (zeit, nr, richtung, daten, adresse)
@@ -407,6 +436,33 @@ def lobby_thread():
             lobby_ws[0] = None; lobby_state["code"] = None; lobby_state["status"] = f"getrennt ({e})"; lobby_write_status()
             log(f"Lobby: {e} - neuer Versuch in {backoff} s")
             time.sleep(backoff); backoff = min(backoff * 2, 300)
+# ---- Messfahrt: Fahrzeug-Blöcke (Data Sharing) mitschreiben, um ihr Format zu entschlüsseln ----
+# Startet mit der ersten Marke von tools/ds_messfahrt.py und läuft 10 Minuten; Datei server_dslog.txt.
+dslog = {"f": None, "until": 0.0, "last": {}}
+def dslog_mark(data, addr):
+    name = data[len(MARK_REQ):].decode("utf-8", "replace").strip()[:60]
+    now = time.time()
+    if not dslog["f"] or now > dslog["until"]:
+        try:
+            dslog["f"] = open(os.path.join(_HERE, "server_dslog.txt"), "a", encoding="utf-8", buffering=1)
+            log("Messfahrt: zeichne Fahrzeugdaten auf -> server_dslog.txt")
+        except OSError:
+            dslog["f"] = None; return
+    dslog["until"] = now + 600
+    dslog["f"].write(f"{now:.3f} MARK {name}\n")
+    log(f"Messfahrt: {name}")
+    try: sock.sendto(b"CRRO-MARK!", addr)
+    except OSError: pass
+def dslog_block(c, d):
+    f = dslog["f"]
+    if not f or time.time() > dslog["until"] or len(d) < 6: return
+    seq, n, rn = struct.unpack_from('<H', d, 2)[0], d[4], d[5]
+    if not n: return
+    bl = (len(d) - 6) // n if not rn else 20
+    if bl <= 0 or bl > 40 or dslog["last"].get(c.aid) == seq: return
+    dslog["last"][c.aid] = seq
+    try: f.write(f"{time.time():.3f} a{c.aid} s{seq} r{d[1]} {bytes(d[6:6 + bl]).hex()}\n")
+    except OSError: pass
 def recv_dgram(data, addr):
     global sim_n
     if data[:len(PUNCH)] == PUNCH:          # Hole Punching: Gegenseite ist durch -> bestätigen
@@ -419,6 +475,7 @@ def recv_dgram(data, addr):
         return
     if data[:len(INFO_REQ)] == INFO_REQ: info_reply(addr); return      # Server-Suche: nicht durch den Lag-Simulator
     if data[:len(HIST_REQ)] == HIST_REQ: hist_reply(data, addr); return
+    if data[:len(MARK_REQ)] == MARK_REQ: dslog_mark(data, addr); return
     if not SIM: on_datagram(data, addr); return
     if random.random() * 100 < ARGS.loss: return
     sim_n += 1; heapq.heappush(sim_q, (time.time() + sim_delay(addr), sim_n, 'in', bytes(data), addr))
@@ -537,6 +594,7 @@ def handle(c, t, d, rseq=0):
             log(f"Raum {r.id}: Rennen startet auf STRECKE {r.sel[0] if r.sel else '?'}")
         r.race["last"] = now
         if c.mac not in r.race["macs"]: r.race["macs"].append(c.mac)
+        dslog_block(c, d)
         fwd = bytes([c.aid]) + bytes(d[1:])
         for m in r.members.values():
             if m is not c: m.send_unrel(M_DS, fwd)
@@ -629,7 +687,10 @@ def on_datagram(data, addr):
         o += 6 + l
     flush(c)
 
-log(f"Cars Race-O-Rama Online Server lauscht auf UDP-Port {PORT}  (Strg+C beendet)")
+_tty = False
+try: _tty = sys.stdin is not None and sys.stdin.isatty()
+except (OSError, ValueError): pass
+log(f"Cars Race-O-Rama Online Server lauscht auf UDP-Port {PORT}" + ("  (Strg+C beendet)" if _tty else ""))
 log(time.strftime("Sitzung gestartet %d.%m.%Y") + f", Log-Datei: {LOGPATH}")
 log(f"Servername: {SERVER_NAME}  (Mod {MOD_VER})")
 def tailscale_exe():

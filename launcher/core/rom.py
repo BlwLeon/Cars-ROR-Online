@@ -86,6 +86,17 @@ def set_auto(mode, profile):
         f.write(bytes([int(mode) & 0xFF, 0xFF if profile is None else int(profile) & 0xFF]))
 
 
+def set_pred(on):
+    """Vorausberechnung der Gegner-Autos (Dead Reckoning im Patch) an/aus - CRNETCFG Byte 58 (1 = aus)."""
+    with open(paths.ROM_OUT, "r+b") as f:
+        rom = f.read()
+        i = rom.find(b"CRNETCFG")
+        if i < 0:
+            raise RuntimeError(T("cfg_missing"))
+        f.seek(i + 58)
+        f.write(bytes([0 if on else 1]))
+
+
 def set_server(address, port):
     """Trägt den Server in die gepatchte ROM ein (vor jedem Start, damit Hostnamen neu aufgelöst werden)."""
     ip = resolve(address)

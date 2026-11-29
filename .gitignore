@@ -19,8 +19,14 @@ launcher/dist/
 launcher/release/
 *.spec
 patch/build/
-server/server_log.txt
-server/server_portlog.txt
+server/server_log*.txt
+server/server_portlog*.txt
+server/server_console.txt
+server/server_dslog.txt
+server/server_error.txt
+server/lobby_status.json
+tools/messfahrt*/
+tools/messfahrt_marken.txt
 __pycache__/
 *.pyc
 .DS_Store

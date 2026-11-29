@@ -61,6 +61,7 @@ static volatile u32 ev_flag;
 static const u8 BCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 u32 net_frame(void) { return g_dbg.frame; }
+u32 net_pred_off(void) { return g_cfg.rsv[0]; }   // Launcher: 1 = Vorausberechnung der Gegner aus
 int net_status(void) {
     if (g_dbg.state == ST_UP) return NET_UP;
     if (g_dbg.state == ST_FAIL) return NET_FAIL;

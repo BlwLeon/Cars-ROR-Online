@@ -13,9 +13,11 @@
   <a href="README.md">🇬🇧 English version</a>
 </p>
 
-> **Status: Beta 5** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
+> **Status: Beta 6** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
 > getestet – mit kleinen Ecken und Kanten ist aber zu rechnen. Fehlermeldungen sind sehr willkommen
 > (siehe [Mithelfen](#mithelfen)).
+>
+> **Neu in Beta 6:** Online spielen **ohne VPN** – Raum hosten und den Freunden einen 4-stelligen Raumcode geben.
 
 ---
 
@@ -40,6 +42,14 @@ läuft – ähnlich wie Wiimmfi oder Super Mario Odyssey Online:
   automatisch an den Ping anpasst. Verlorene Pakete werden gezielt nachgeliefert, sodass Rennen auch bei
   schlechter Verbindung weiterlaufen. Der Rennstart ist für alle framegenau: Alle Konsolen teilen sich die
   Sync-Uhr des Spiels, und ruckelt ein Emulator (Shader laden, Ladezeiten), warten die anderen auf ihn.
+* **Vorausberechnung der Gegner** – jede Konsole simuliert nur ihr eigenes Auto; die anderen werden aus kleinen
+  Zustandspaketen gezeichnet (Position, Ausrichtung, Eingaben, Streckenfortschritt …). Statt sie dort zu zeigen,
+  wo sie vor ein paar Frames waren, rechnet der Patch jeden Gegner dorthin voraus, wo er *jetzt* ist (Dead
+  Reckoning, wie in den meisten Online-Rennspielen), und korrigiert Zusammenstöße und Wandtreffer weich.
+  Ergebnisse und Zielzeiten bleiben unberührt.
+* **Online-Lobby ohne VPN** – ein winziger Lobby-Dienst vergibt Raumcodes und hilft zwei PCs, eine direkte
+  Verbindung durch ihre Router aufzubauen (UDP Hole Punching, wie bei vielen Spielen mit Listen-Server). Die
+  Renndaten selbst laufen nie über die Lobby.
 * **Komfort-Patches** – das Spiel springt direkt zu *Host* oder *Beitreten*, und der online unbenutzte
   *Single Card Play*-Knopf (Download Play) ist ausgeblendet.
 
@@ -51,14 +61,20 @@ startet das Spiel mit einem Klick.
 * 🏁 **Online-Rennen mit bis zu 4 Spielern** – inklusive Grand Prix, Kollisionen und Überholen
 * 🖱️ **Spielen mit einem Klick** – *Raum hosten* oder *Raum beitreten*: Das Spiel überspringt Titelbild,
   Profilauswahl und Menüs und landet direkt in der Lobby
+* 🌍 **Online-Räume ohne VPN** – mit *Auch online anbieten* hosten und den 4-stelligen Raumcode weitergeben,
+  oder einen öffentlichen Raum aus der Liste wählen. Keine Konten, keine Portfreigabe
 * 🔍 **Automatische Server-Suche** – Server deiner Freunde erscheinen von selbst: über Tailscale, im LAN und in
   VPNs wie Radmin VPN oder ZeroTier
-* 🖥️ **Hosten mit einem Klick** – startet den Server in einem eigenen Fenster und zeigt deine Adresse
+* 🖥️ **Hosten mit einem Klick** – der Server läuft im Hintergrund; seine Konsole lässt sich im Launcher (oder in
+  einem eigenen Fenster) öffnen und zeigt Spielernamen statt IP-Adressen
+* 🏎️ **Vorausberechnung der Gegner** – andere Autos erscheinen dort, wo sie jetzt sind, nicht wo sie vor ein
+  paar Frames waren (abschaltbar unter *Einstellungen → Allgemein*)
 * 🔓 **Online alles freigeschaltet** – eigenes Online-Profil (Profilplatz 3) mit allen Autos und Strecken;
   deine Story-Profile bleiben unberührt
 * 📊 **Profil & Statistik** – Rennen, Siege, Ø Platz und häufigste Gegner; Klick auf ein Rennen zeigt alle Fahrer
   mit Zielzeit, bester Runde und Rundenzeiten
-* 🎮 **Tastatur- und Controller-Belegung** – mit den Aktionen im Spiel (Fahren, Bremse, Fähigkeit, Springen …)
+* 🎮 **Tastatur- und Controller-Belegung** – mit den Aktionen im Spiel (Fahren, Bremse, Fähigkeit, Springen …);
+  später eingesteckte Controller werden automatisch erkannt
 * 🖼️ **Bild-Einstellungen** – Anordnung der Bildschirme, OpenGL-Hochskalierung bis 8×, Vollbild
 * 🌐 **Deutsch & Englisch**
 * 📦 **Alles dabei** – melonDS und alle Abhängigkeiten sind enthalten; du bringst nur dein eigenes Spiel mit
@@ -67,8 +83,8 @@ startet das Spiel mit einem Klick.
 
 * Windows 10 oder 11 (64 Bit)
 * Deine eigene, legal erworbene Kopie von **Cars Race-O-Rama (Europa)** als `.nds`-Datei (Spielcode `B6OP`)
-* Zum Spielen mit Freunden: [Tailscale](https://tailscale.com) (kostenlos, empfohlen) oder ein anderes VPN wie
-  Radmin VPN – siehe [Netzwerk](#netzwerk-tailscale--vpns)
+* Zum Spielen mit Freunden: für **Online-Räume** nichts weiter (Internetverbindung genügt). Alternativ
+  [Tailscale](https://tailscale.com) oder ein anderes VPN – siehe [Netzwerk](#netzwerk)
 
 ## Installation
 
@@ -87,26 +103,51 @@ startet das Spiel mit einem Klick.
 
 ## Spielen
 
-**Alle** installieren Tailscale und sind im selben Tailnet (Freunde einladen oder den eigenen PC mit ihnen teilen) –
-oder ihr seid alle im selben Radmin-VPN-/ZeroTier-Netz. **Alle in einem Raum brauchen dieselbe Launcher-Version.**
+**Alle in einem Raum brauchen dieselbe Launcher-Version.** Zuerst unter *Profil* einen Fahrernamen festlegen –
+der Launcher fragt vor dem ersten Start danach.
+
+### Online-Raum (ohne VPN)
 
 **Host (ein Spieler):**
-1. Reiter *Server* → **Server starten**. Ein Server-Fenster öffnet sich. Fragt Windows nach der Firewall:
-   Zugriff für *private und öffentliche* Netzwerke erlauben.
-2. Reiter *Spielen* → **Raum hosten**. Das Spiel springt direkt zum Host-Bildschirm – Raum öffnen.
+1. Reiter *Server* → *Selbst hosten* → **Auch online anbieten** angehakt lassen → **Server starten**. Fragt
+   Windows nach der Firewall: Zugriff für *private und öffentliche* Netzwerke erlauben.
+2. Nach kurzer Zeit zeigt der Launcher deinen **Online-Raumcode** (4 Ziffern). Gib ihn deinen Freunden.
+   Mit *Nur per Code* erscheint der Raum nicht in der öffentlichen Liste.
+3. Reiter *Spielen* → **Raum hosten**. Das Spiel springt direkt zum Host-Bildschirm – Raum öffnen.
 
 **Alle anderen:**
-1. Reiter *Server* → **Suchen** → Server des Hosts auswählen (der Punkt unten links wird grün).
+1. Reiter *Server* → *Online-Räume* → **Aktualisieren** und den Raum wählen, oder den **Raumcode** eingeben →
+   **Beitreten**.
 2. Reiter *Spielen* → **Raum beitreten** und den Raum aus der Liste wählen.
 
-Dann Strecke wählen und los! Der Host kann auch auf demselben PC spielen, auf dem der Server läuft.
+Der Host sollte an einem normalen Heimanschluss hängen (WLAN/Kabel). Hosten über **mobile Daten**
+(Handy-Hotspot) klappt meist nicht, weil Mobilfunknetze keine Verbindungen von außen hereinlassen – Beitreten über
+mobile Daten funktioniert.
 
-## Netzwerk (Tailscale & VPNs)
+### Über Tailscale / VPN / LAN
+
+Alle sind im selben Tailnet (Tailscale) oder VPN-Netz (Radmin VPN, ZeroTier, …) oder im selben Heimnetz. Der Host
+startet den Server (*Auch online anbieten* kann aus bleiben); alle anderen gehen auf *Server* → **Suchen**, wählen
+den Server des Hosts (der Punkt unten links wird grün) und dann *Spielen* → **Raum beitreten**.
+
+Dann Strecke wählen und los! Der Host spielt auf demselben PC, auf dem der Server läuft. Der Server läuft, solange
+der Launcher offen ist – beim Schließen des Launchers wird er beendet. Der Knopf **Konsole** neben *Du hostest*
+zeigt, was der Server gerade macht.
+
+## Netzwerk
 
 Das Spiel selbst braucht nur **ausgehende** Verbindungen zum Server – Spieler müssen nie Ports freigeben.
-Der **Server** muss aber für alle erreichbar sein. Aktuell heißt das:
+Der **Server** muss aber für alle erreichbar sein. Dafür gibt es mehrere Wege:
 
-* **Tailscale (empfohlen, vom Launcher genutzt)** – ein kostenloses VPN, das eure PCs in ein privates Netz
+* **Online-Räume (Standard, ohne Einrichtung)** – beim Hosten mit *Auch online anbieten* meldet sich der Server bei
+  einem kleinen Lobby-Dienst an (ein Cloudflare Worker, Quellcode in [`lobby-worker/`](lobby-worker)). Er erfährt
+  seine öffentliche Adresse per STUN; tritt jemand mit dem Raumcode bei, schicken sich beide Seiten gleichzeitig
+  Pakete, damit ihre Router die Verbindung durchlassen (*UDP Hole Punching*). Der beitretende Launcher leitet den
+  Spielverkehr dann direkt zum Host weiter. Die Lobby speichert nur Raumname, Spielerzahl und die öffentliche
+  Adresse des Hosts, solange der Raum offen ist – keine Konten, keine Spieldaten. Klappt mit den meisten
+  Heimroutern; nicht, wenn eine Seite hinter einem sehr strengen NAT sitzt (z. B. Hosten über mobile Daten, manche
+  Firmennetze) – dann Tailscale nutzen.
+* **Tailscale** – ein kostenloses VPN, das eure PCs in ein privates Netz
   bringt. Keine Router-Einstellungen; der Launcher findet Server im Tailnet automatisch. Ideal für Freundeskreise.
 * **Andere VPNs / LAN (Radmin VPN, ZeroTier, Hamachi, gleiches Heimnetz)** – der Launcher sucht zusätzlich per
   Broadcast in allen lokalen Netzwerkadaptern. Taucht ein Server trotzdem nicht auf, die VPN-IP des Hosts unter
@@ -115,13 +156,9 @@ Der **Server** muss aber für alle erreichbar sein. Aktuell heißt das:
 * **Öffentliche IP / Portfreigabe** – UDP-Port `27015` zum Server-PC weiterleiten und anderen die öffentliche
   Adresse geben (Reiter *Server* → *Adresse eingeben*). Funktioniert, braucht aber Zugriff auf den Router.
 
-Was es **noch nicht** gibt, ist ein öffentlicher Server, dem jeder ohne VPN beitreten kann. Die Technik ist
-bereit (der Server läuft auf jedem kleinen Linux-Rechner – es ist eine einzige Python-Datei); es ist vor allem
-eine Frage des Hostings.
-
-**Du hast eine Idee oder willst helfen?** Wenn du einen besseren Weg kennst, Server ohne VPN erreichbar zu machen,
-oder freiwillig einen **Community-Server** hosten würdest, öffne bitte ein [Issue](../../issues). Das ist gerade
-die hilfreichste Unterstützung.
+Einen dauerhaft laufenden öffentlichen Community-Server gibt es noch nicht – bei Online-Räumen ist jeder Host sein
+eigener Server. Wenn du einen **festen Community-Server** hosten möchtest (jeder kleine Linux-Rechner reicht, es
+ist eine einzige Python-Datei), öffne bitte ein [Issue](../../issues).
 
 ### Eigenen Server betreiben
 
@@ -130,11 +167,20 @@ Der Server ist eine einzelne Python-3-Datei ohne Abhängigkeiten und läuft unte
 ```
 python server/server.py            # UDP-Port 27015
 python server/server.py 27016 --name "Mein Server"
+python server/server.py --lobby https://rorm-lobby.jumboschreinerisduenn.workers.dev   # auch als Online-Raum anbieten
 ```
 
-Jede Sitzung schreibt `server_log.txt` neben den Server; die letzten 5 Sitzungen bleiben als `server_log.1.txt` … `server_log.5.txt` erhalten. Mit `--lag/--jitter/--loss` lässt sich eine schlechte
-Verbindung zum Testen simulieren. Der Server merkt sich außerdem beendete Rennen (Spieler, Plätze, Zeiten) bis
-zum Neustart; die Launcher holen sie sich für die Profil-Statistik ab.
+| Option | Bedeutung |
+|---|---|
+| `--name` | Name in der Server-Suche und in der Raumliste |
+| `--lobby URL` / `--private` | Server als Online-Raum anbieten (mit `--private` nur per Raumcode) |
+| `--show-ips` | IP- und MAC-Adressen in der Konsole zeigen (standardmäßig ausgeblendet; die Log-Datei enthält sie immer) |
+| `--lag MS --jitter MS --loss % --spike N` | schlechte Verbindung zum Testen simulieren |
+
+Jede Sitzung schreibt `server_log.txt` (vollständiges Log zur Fehlersuche) und `server_console.txt` (was die
+Konsole zeigt) neben den Server; die letzten 5 Sitzungen bleiben als `server_log.1.txt` … `server_log.5.txt`
+erhalten. Der Server merkt sich außerdem beendete Rennen (Spieler, Plätze, Zeiten) bis zum Neustart; die Launcher
+holen sie sich für die Profil-Statistik ab.
 
 ## Aus dem Quellcode bauen
 
@@ -143,17 +189,22 @@ zum Neustart; die Launcher holen sie sich für die Profil-Statistik ab.
 | DS-Patch (`net.elf`) | `patch/` | `./patch/build.sh` (braucht `clang` + `ld.lld`) |
 | Launcher + Server (Windows) | `launcher/` | `launcher\build_launcher.bat` (braucht Python 3.11+) → `launcher\release\` |
 | Launcher aus dem Quellcode | `launcher/` | `launcher\run_dev.bat` |
+| Launcher (macOS, Testversionen) | `launcher/` | `launcher/build_mac.sh` (GitHub Actions auf Branch `mac-test`) |
+| Online-Lobby (Cloudflare Worker) | `lobby-worker/` | `npx wrangler deploy` (kostenloser Workers-Plan reicht) |
 
 Das mitgelieferte `patch/net.elf` lässt sich bytegleich aus `patch/src` bauen. GitHub Actions baut bei jedem Push
-alles automatisch. Technische Notizen zu den Interna des Spiels und zum Protokoll stehen in
+alles automatisch. Entwickler-Notizen – Aufbau des Projekts, Release-Ablauf, Lobby-Deploy, Test-Werkzeuge – stehen
+in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), Notizen zu den Interna des Spiels und zum Protokoll in
 [`docs/RE_NOTES.md`](docs/RE_NOTES.md).
 
 ## Bekannte Einschränkungen
 
 * Nur die **europäische** Version (`B6OP`) wird unterstützt.
-* Der Launcher läuft nur unter Windows (der Server überall).
-* Andere Autos erscheinen mit einer kleinen Verzögerung, die mit dem Ping wächst (meist 3–6 Frames) – der übliche
-  Kompromiss beim Online-Spiel auf Hardware, die für lokales Funken gebaut wurde.
+* Der veröffentlichte Launcher läuft nur unter Windows (eine macOS-Version ist im Test; der Server läuft überall).
+* Die Vorausberechnung kennt keine Wände: Bei hohem Ping erscheint ein Auto, das mit Vollgas gegen eine Wand
+  fährt, kurz etwas darin, bevor es zurückgleitet. Ohne Vorausberechnung hinge es um dieselbe Strecke hinterher.
+* Online-Räume lassen sich nicht über mobile Daten oder hinter sehr strengem NAT hosten (Beitreten geht) – dann
+  Tailscale nutzen.
 * Echte DS-Hardware ist nicht getestet.
 * Mit den OpenGL-Renderern zeigt melonDS in diesem Spiel manchmal ein schwarzes Bild (auch offline, nach 10–50
   Minuten). Dann in den Launcher-Einstellungen auf den Software-Renderer wechseln.
@@ -165,7 +216,7 @@ alles automatisch. Technische Notizen zu den Interna des Spiels und zum Protokol
   melonDS) und die Dateien `user\launcher_log.txt`, `user\crash_log.txt` (Launcher-Abstürze) und
   `server\server_log.txt` helfen sehr – aber bitte keine ROMs
   hochladen.
-* 🌍 **Community-Server / Netzwerk-Ideen:** siehe [Netzwerk](#netzwerk-tailscale--vpns).
+* 🌍 **Community-Server / Netzwerk-Ideen:** siehe [Netzwerk](#netzwerk).
 * 🌐 **Übersetzungen:** Alle Texte des Launchers stehen in `launcher/ui/i18n.js`.
 
 ## Danksagung
@@ -174,6 +225,7 @@ alles automatisch. Technische Notizen zu den Interna des Spiels und zum Protokol
   (GPL-3.0, Quellcode: [github.com/melonDS-emu/melonDS](https://github.com/melonDS-emu/melonDS)). Unveränderter
   offizieller Build.
 * [pywebview](https://pywebview.flowrl.com), [PySDL2](https://github.com/py-sdl/py-sdl2), [PyInstaller](https://pyinstaller.org)
+* Online-Lobby auf [Cloudflare Workers](https://workers.cloudflare.com); öffentliche Adressen über die STUN-Server von Cloudflare und Google
 
 ## Lizenz
 

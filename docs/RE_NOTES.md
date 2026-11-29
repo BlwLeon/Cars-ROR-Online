@@ -168,3 +168,13 @@ GetSharedDataAddress: Offset = popcount(aidBitmap & ((1<<aid)-1)) * [info+0x810]
 - IsUnlocked(item) 0x02038F28: Tabelle 0x020B75B8 {Mindestpunkte, Bonus-Bits, Bedingung}; Bedingungen 0x020B798C.
   Lobby fragt über 0x0203F278 ab (0x02050B08/E20/FB0).
 - Launcher: Online-Profil auf Platz 3 mit allem freigeschaltet (save.ensure_online_profile).
+
+## M3: Fahrzeugblock entschlüsselt (Messfahrt 29.11.2026) -> Vorausberechnung
+- Packen 0x020613B4 (Auto -> 80-Byte-Struktur) -> Serialisierer 0x0206E5EC (Bits LSB zuerst) -> SetSendData (vtable +0x58, Aufruf 0x020FFC20).
+  Entpacken 0x02061500 -> 0x0206EA20 nach Auto+0x908; Prüfung 0x02061388 = 79 x Zählerbyte (Schleife liest immer dasselbe Byte).
+- Bits: [0]u7 Zähler | [7]u8 Winkel + [15]s6 Neigung (Vorwärtsvektor) | [21]u8 + [29]s6 (2. Vektor) | [35]x s19 | [54]y s16 |
+  [70]z s19 (Position fx32 >> 7) | [89]Gas u3 | [92]Bremse u3 | [95]Lenkung s5 | [100]4 Flags | [104]u32 Streckenmeter (0 an der Ziellinie) |
+  [136]s4 Runde | [140]u8 Prüfsumme. Kein Tempo im Block -> aus zwei Positionen ableiten.
+- Offline-Test mit der Messfahrt: Fehler nach 4 Frames ohne Vorausberechnung Ø 77, mit (Tempo aus 2 Frames) Ø 6 Einheiten.
+- vwm.c pred_apply(): Position aus neuestem echten Block + Tempo x fehlende Frames (max 12), Ausrichtung aus neuestem Block;
+  Zähler/Prüfsumme/Runde/Streckenmeter bleiben aus dem Lockstep-Block. Aus per CRNETCFG Byte 58 = 1 (Launcher-Schalter).

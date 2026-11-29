@@ -1,8 +1,9 @@
 // Race-O-Rama Online – Lobby & NAT-Vermittlung (Cloudflare Worker + 1 Durable Object)
 //
 // Sparsam mit dem Free-Kontingent (100.000 Anfragen/Tag, das Konto teilt sich das mit anderen Projekten):
-//  * Hosts halten EINE WebSocket-Verbindung offen. Lebenszeichen ("ping") beantwortet Cloudflare automatisch,
-//    ohne das Objekt zu wecken -> kostet nichts. Ein Raum verschwindet, sobald seine Verbindung abreißt.
+//  * Hosts halten EINE WebSocket-Verbindung offen. Lebenszeichen schickt der Server als WebSocket-Protokoll-Ping
+//    (zählt bei Cloudflare nicht als Anfrage; ältere Server schickten Text-"ping", das beantwortet die
+//    Auto-Response ohne das Objekt zu wecken). Ein Raum verschwindet, sobald seine Verbindung abreißt.
 //  * Clients fragen die Raumliste nur auf Knopfdruck ab (GET /rooms) und melden sich zum Beitreten einmal
 //    (POST /join). Pro Beitritt also 2 Anfragen.
 //  * Nichts wird gespeichert (kein KV/SQL-Schreiben): Raumdaten hängen an der WebSocket-Verbindung.

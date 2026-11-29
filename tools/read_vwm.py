@@ -26,6 +26,8 @@ if i >= 0:
     o2 = i + 8 + 4 * len(names) + struct.calcsize("<HHIIIIIIIIIII")
     if o2 + 32 <= len(d):
         print("     clk_hold=%d clk_giveup=%d clk_ahead=%d unrel_drop=%d rel_defer=%d pu_drop=%d clk_ratio=%d ds_shrink=%d" % struct.unpack_from("<IIiIIIII", d, o2))
+    if o2 + 44 <= len(d):
+        print("     pred_n=%d pred_k=%d pred_skip=%d" % struct.unpack_from("<III", d, o2 + 32))
 i = d.find(b'CRQOLDBG')
 if i >= 0:
     step, presses, hidden, last = struct.unpack_from('<4I', d, i + 8)

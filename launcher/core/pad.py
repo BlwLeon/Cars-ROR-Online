@@ -106,6 +106,17 @@ def _list_pads():
             for i in range(sdl2.SDL_NumJoysticks())]
 
 
+def rescan():
+    """Controller-Subsystem neu starten (manche Treiber melden später eingesteckte Controller erst danach)."""
+    return _call(_rescan) or []
+
+
+def _rescan():
+    sdl2.SDL_QuitSubSystem(sdl2.SDL_INIT_JOYSTICK)
+    sdl2.SDL_InitSubSystem(sdl2.SDL_INIT_JOYSTICK)
+    return _list_pads()
+
+
 def label(v):
     v = int(v)
     if v == -1:

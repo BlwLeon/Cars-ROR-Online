@@ -43,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import paths, settings, rom, melon, servers, save, history, pad, i18n, nat  # noqa: E402
 from core.i18n import T  # noqa: E402
 
-VERSION = "1.0.0-beta5"
+VERSION = "1.0.0-beta6"
 
 
 class Api:
@@ -73,7 +73,7 @@ class Api:
                 self.srv_info = None
             self.srv_checked = time.time()
             n = getattr(self, "_wn", 0) + 1; self._wn = n
-            if self.srv_info and n % 8 == 0:      # alle ~30 s Rennen abholen (Server merkt sie nur bis zum Neustart)
+            if self.srv_info and n % 8 == 1:      # gleich zu Beginn, dann alle ~30 s: Rennen abholen + Fahrername melden
                 self._sync_history()
             time.sleep(4)
 
@@ -108,7 +108,7 @@ class Api:
         if crash is not None:
             with open(os.path.join(paths.USER_DIR, "launcher_log.txt"), "a", encoding="utf-8") as f:
                 f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + f"melonDS beendet mit Code {crash & 0xFFFFFFFF:#x}\n")
-        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "setup_done": s["setup_done"] and rom.is_ready(),
+        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "predict": s.get("predict", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "setup_done": s["setup_done"] and rom.is_ready(),
                 "server": s["server"], "server_name": s["server_name"] or os.environ.get("COMPUTERNAME", "Mein Server"),
                 "mac": s["mac"], "melon": os.path.exists(paths.MELON_EXE), "playing": melon.running(),
                 "hosting": servers.host_running(), "pad": pad.available(), "pad_error": pad.ERROR, "crash": crash,
@@ -126,6 +126,11 @@ class Api:
         self.s["unlock_all"] = bool(on)
         settings.save(self.s)
         return self.s["unlock_all"]
+
+    def set_predict(self, on):
+        self.s["predict"] = bool(on)
+        settings.save(self.s)
+        return self.s["predict"]
 
     def set_auto_nav(self, on):
         self.s["auto_nav"] = bool(on)
@@ -236,7 +241,23 @@ class Api:
             self.s["server"] = {"name": name or "Mein Server", "address": "127.0.0.1", "port": 27015}
             settings.save(self.s)
         addrs = [{"ip": a, "name": n} for a, _p, n in servers.local_ifaces() if a != ip]
-        return {"ok": servers.host_running(), "tailscale_ip": ip, "addrs": addrs}
+        ok = servers.host_running()
+        if not ok:
+            err = servers.start_error()
+            self._relay.log("Server-Start fehlgeschlagen: " + (err or "?"))
+            return {"ok": False, "msg": err, "tailscale_ip": ip, "addrs": addrs}
+        return {"ok": True, "tailscale_ip": ip, "addrs": addrs}
+
+    def host_console(self, offset=0):
+        """Server-Konsole für den Launcher (ohne IP-Adressen; volle Details stehen in server_log.txt)."""
+        text, off = servers.console(int(offset or 0))
+        return {"text": text, "offset": off, "running": servers.host_running()}
+
+    def host_console_window(self):
+        try:
+            return servers.open_console_window()
+        except Exception as e:
+            return str(e)
 
     def stop_host(self):
         servers.stop_host()
@@ -262,6 +283,11 @@ class Api:
                     return r
                 self.s["elf_hash"] = h
                 settings.save(self.s)
+            # Ohne Fahrernamen kann kein Spielstand-Profil angelegt werden -> erst Namen festlegen lassen
+            # (früher: stiller Rückgriff auf den Windows-Benutzernamen bzw. leerer Name am Mac)
+            profs0 = save.profiles() if os.path.exists(paths.SAVE) else []
+            if not (self.s.get("player_name") or "").strip() and not any(p["used"] and p["name"] for p in profs0):
+                return {"ok": False, "need_name": True, "msg": T("need_name")}
             srv = self.s["server"]
             if srv.get("lobby") and not self._relay.running:     # Lobby-Raum: Verbindung (neu) aufbauen
                 err = self._join(srv["lobby"])
@@ -279,7 +305,7 @@ class Api:
             if self.s.get("unlock_all", True):
                 # Online-Profil (Platz 3, alles freigeschaltet) mit dem Fahrernamen
                 name = self.s.get("player_name") or next((p["name"] for p in used if not p.get("online")), "") \
-                    or next((p["name"] for p in used), "") or os.environ.get("USERNAME", "")
+                    or next((p["name"] for p in used), "")
                 slot = save.ensure_online_profile(name)
                 if not self.s.get("player_name"):
                     self.s["player_name"] = save.profiles()[slot]["name"]
@@ -287,6 +313,7 @@ class Api:
                 used = [p for p in save.profiles() if p["used"]]
             auto = {"host": 2, "join": 3}.get(mode, 1) if self.s.get("auto_nav", True) else 0
             rom.set_auto(auto, slot)
+            rom.set_pred(self.s.get("predict", True))
             names = [p["name"] for p in used if p["slot"] == slot] or [p["name"] for p in used]
             melon.prepare(self.s["mac"], names[0] if names else "")
             melon.start(paths.ROM_OUT, melon.get_display().get("fullscreen", False))
@@ -313,6 +340,11 @@ class Api:
                 f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + "Controller: " + pad.ERROR + "\n")
         b["joy_labels"] = {k: pad.label(v) for k, v in b["joystick"].items()}
         return b
+
+    def pad_list(self, rescan=False):
+        """Controller-Liste für die Controller-Seite (wird dort alle paar Sekunden abgefragt)."""
+        pads = pad.rescan() if rescan else pad.list_pads()
+        return {"pads": pads, "pad_ok": bool(pad.available()), "pad_error": pad.ERROR}
 
     def set_key(self, name, value):
         melon.set_bindings(keyboard={name: value})
@@ -522,6 +554,36 @@ def main():
         _fatal(traceback.format_exc())
 
 
+def _clear_ui_cache(store):
+    """WebView2 hält mit dauerhaftem Profil (private_mode=False) app.js/index.html im Cache - nach einem Update
+    zeigte der Launcher dann noch die alte Oberfläche. Ändern sich die UI-Dateien, den Cache vor dem Start leeren
+    (Einstellungen/localStorage bleiben)."""
+    import hashlib, shutil
+    h = hashlib.sha1()
+    try:
+        for n in sorted(os.listdir(paths.UI_DIR)):
+            fp = os.path.join(paths.UI_DIR, n)
+            if os.path.isfile(fp):
+                st = os.stat(fp); h.update(f"{n}:{st.st_size}:{int(st.st_mtime)};".encode())
+    except OSError:
+        return
+    mark = os.path.join(store, "ui_stamp.txt")
+    try:
+        if open(mark, encoding="utf-8").read().strip() == h.hexdigest():
+            return
+    except OSError:
+        pass
+    for sub in ("Cache", "Code Cache", "GPUCache", "Service Worker"):
+        shutil.rmtree(os.path.join(store, "EBWebView", "Default", sub), ignore_errors=True)
+    try:
+        os.makedirs(store, exist_ok=True)
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write(h.hexdigest())
+    except OSError:
+        pass
+    _step("UI-Cache geleert (neue Oberfläche)")
+
+
 def _run():
     import webview
     paths.mac_install_melon()
@@ -535,14 +597,22 @@ def _run():
     # Eigener WebView2-Datenordner je Installation: zwei Launcher gleichzeitig (z.B. zwei Testordner)
     # oder ein noch laufender WebView2-Rest der letzten Sitzung blockieren sich so nicht gegenseitig.
     store = os.path.join(paths.USER_DIR, "webview")
+    _clear_ui_cache(store)
     # private_mode=False: WebView2-Profil wiederverwenden. Im privaten Modus legt WebView2 bei JEDEM Start ein
     # frisches Profil an (inkl. Komponenten-Downloads/Virenscan der neuen Dateien) - genau dabei hing der
     # Launcher laut Windows-Ereignisanzeige gelegentlich 20-35 s ("reagiert nicht").
     _ui_watchdog()
     try:
-        webview.start(debug="--debug" in sys.argv, storage_path=store, private_mode=False)
-    except TypeError:          # ältere pywebview-Version ohne storage_path/private_mode
-        webview.start(debug="--debug" in sys.argv)
+        try:
+            webview.start(debug="--debug" in sys.argv, storage_path=store, private_mode=False)
+        except TypeError:          # ältere pywebview-Version ohne storage_path/private_mode
+            webview.start(debug="--debug" in sys.argv)
+    finally:
+        # Der eigene Server läuft ohne Fenster -> mit dem Launcher beenden (sonst läuft er unsichtbar weiter)
+        try:
+            servers.stop_host(); api._relay.stop()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

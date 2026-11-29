@@ -52,6 +52,7 @@ async function refresh() {
   $("#playState").textContent = ST.playing ? t("play_running") : (ST.melon ? "" : t("play_nomelon"));
   $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = ST.playing || !ST.melon;
   $("#autoNav").checked = ST.auto_nav;
+  $("#predict").checked = ST.predict !== false;
   $("#unlockAll").checked = ST.unlock_all;
   if (ST.crash != null) toast(t("play_crash", { c: ST.crash >>> 0 }), true);
 }
@@ -88,12 +89,20 @@ async function play(mode) {
       r = s.ok ? await api.play(mode) : s;
     }
   }
+  if (!r.ok && r.need_name) {         // erst Fahrernamen festlegen (sonst kann das Spiel kein Profil anlegen)
+    toast(r.msg, true);
+    $(`.nav button[data-p="profile"]`).click();
+    setTimeout(() => { const i = $("#driverName"); i.focus(); i.classList.add("need"); setTimeout(() => i.classList.remove("need"), 2500); }, 300);
+    $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = false;
+    return;
+  }
   if (!r.ok) { toast(r.msg, true); if (r.offline) refresh(); } else toast(t("play_started"));
   setTimeout(refresh, 1500);
 }
 $("#btnHostPlay").onclick = () => play("host");
 $("#btnJoinPlay").onclick = () => play("join");
 $("#autoNav").onchange = async () => { await api.set_auto_nav($("#autoNav").checked); toast(t("saved")); };
+$("#predict").onchange = async () => { await api.set_predict($("#predict").checked); toast(t("saved")); };
 $("#unlockAll").onchange = async () => { await api.set_unlock_all($("#unlockAll").checked); toast(t("saved")); };
 async function loadDriver() {
   const p = await api.profile();
@@ -148,7 +157,7 @@ $("#btnHost").onclick = async () => {
   if (r.tailscale_ip) $("#hostInfo").innerHTML = t("host_running_ts", { ip: esc(r.tailscale_ip) });
   else $("#hostInfo").textContent = t("host_running_nots");
   if (r.addrs && r.addrs.length) $("#hostInfo").innerHTML += "<br>" + t("host_addrs", { list: r.addrs.map(x => "<b>" + esc(x.ip) + "</b>" + (x.name ? " (" + esc(x.name) + ")" : "")).join(", ") });
-  toast(r.ok ? t("host_started") : t("host_failed"), !r.ok);
+  toast(r.ok ? t("host_started") : t("host_failed") + (r.msg ? ": " + r.msg : ""), !r.ok);
   setTimeout(() => { refresh(); search(); }, 900);
 };
 // ---------------- Online-Lobby (ohne VPN) ----------------
@@ -189,6 +198,28 @@ $("#btnRooms").onclick = loadRooms;
 $("#btnJoinRoom").onclick = () => { const c = $("#roomCode").value.trim(); if (c) joinRoom(c); };
 $("#roomCode").onkeydown = e => { if (e.key === "Enter") $("#btnJoinRoom").click(); };
 $("#hostPrivate").onchange = e => api.set_lobby_private(e.target.checked);
+
+// ---------------- Server-Konsole im Launcher ----------------
+let conOff = 0, conTimer = null;
+async function conPoll() {
+  const r = await api.host_console(conOff), el = $("#conText");
+  if (r.offset < conOff || (r.offset === 0 && conOff)) el.textContent = "";
+  if (r.text) {
+    const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    el.textContent += r.text;
+    if (el.textContent.length > 300000) el.textContent = el.textContent.slice(-200000);
+    if (atEnd) el.scrollTop = el.scrollHeight;
+  }
+  conOff = r.offset;
+  if (!r.running && !el.textContent.endsWith(t("con_stopped") + "\n") && el.textContent) el.textContent += t("con_stopped") + "\n";
+}
+$("#btnConsole").onclick = async () => {
+  conOff = 0; $("#conText").textContent = ""; $("#conModal").classList.add("on");
+  await conPoll(); $("#conText").scrollTop = 1e9;
+  clearInterval(conTimer); conTimer = setInterval(() => conPoll().catch(() => {}), 1000);
+};
+$("#btnConClose").onclick = () => { $("#conModal").classList.remove("on"); clearInterval(conTimer); };
+$("#btnConWin").onclick = () => api.host_console_window();
 
 $("#btnStopHost").onclick = async () => { await api.stop_host(); toast(t("host_stopped")); refresh(); $("#hostInfo").innerHTML = t("host_info"); };
 
@@ -274,18 +305,35 @@ document.addEventListener("keydown", async e => {
   if (v == null) { toast(t("kb_unsupported")); return; }
   B.keyboard[waiting.dataset.k] = v; await api.set_key(waiting.dataset.k, v); stopCapture();
 });
+// Controller-Seite: eingesteckte/abgezogene Controller ohne Neuöffnen erkennen
+$("#btnPadRescan").onclick = async () => {
+  const b = $("#btnPadRescan"); b.disabled = true;
+  try { padSig = ""; renderPads(await api.pad_list(true)); toast(t("pad_rescanned")); } finally { b.disabled = false; }
+};
+setInterval(async () => {
+  if (!B || !$("#p-settings").classList.contains("on") || !$("#s-pad").classList.contains("on") || waiting) return;
+  try { renderPads(await api.pad_list(false)); } catch (e) {}
+}, 3000);
 $("#btnResetKeys").onclick = async () => { B = await api.reset_keys(); renderBinds(); toast(t("kb_default_done")); };
 
+let padSig = "";
+function renderPads(r) {
+  const sel = $("#padSel"), sig = JSON.stringify(r.pads) + r.pad_ok;
+  if (sig === padSig) return; padSig = sig;
+  B.pads = r.pads;
+  sel.innerHTML = r.pads.length ? r.pads.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("") : `<option value="0">${esc(t("pad_none"))}</option>`;
+  sel.value = B.joystick_id;
+  if (sel.selectedIndex < 0 && r.pads.length) sel.value = r.pads[0].id;
+  ST.pad = r.pad_ok; ST.pad_error = r.pad_error;
+  if (!ST.pad) msg($("#padHint"), t("pad_missing") + (ST.pad_error ? " (" + ST.pad_error + ")" : ""), "bad");
+  else if (!r.pads.length) msg($("#padHint"), t("pad_plug"), "info");
+  else $("#padHint").className = "msg";
+}
 async function loadSettings() {
   B = await api.get_bindings();
-  const sel = $("#padSel");
-  sel.innerHTML = B.pads.length ? B.pads.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("") : `<option value="0">${esc(t("pad_none"))}</option>`;
-  sel.value = B.joystick_id;
-  sel.onchange = () => api.set_joystick_id(+sel.value);
-  ST.pad = B.pad_ok; ST.pad_error = B.pad_error;
-  if (!ST.pad) msg($("#padHint"), t("pad_missing") + (ST.pad_error ? " (" + ST.pad_error + ")" : ""), "bad");
-  else if (!B.pads.length) msg($("#padHint"), t("pad_plug"), "info");
-  else $("#padHint").className = "msg";
+  padSig = "";
+  renderPads(B);
+  $("#padSel").onchange = () => api.set_joystick_id(+$("#padSel").value);
   renderBinds();
   const d = await api.get_display();
   $("#gLayout").value = d.layout; $("#gSizing").value = d.sizing; $("#gSwap").checked = d.swap; $("#gInt").checked = d.integer;
@@ -413,7 +461,7 @@ const MOCK = (() => {
     search_servers: async () => (await new Promise(r => setTimeout(r, 300)), { ok: true, tailscale: true, servers: [
       { name: "DESKTOP-NICO", ip: "127.0.0.1", local: true, device: "dieser PC", ping_ms: 2, mod: "R10", port: 27015, rooms: [{ players: 2, max: 4, open: true }] },
       { name: "Max-PC", ip: "100.92.38.1", local: false, device: "max-pc", ping_ms: 24, mod: "R10", port: 27015, rooms: [] }] }),
-    lobby_rooms: async () => ({ ok: true, rooms: [{ code: "4821", name: "Max-PC", players: 2, max: 4, ver: "R14" }] }),
+    lobby_rooms: async () => ({ ok: true, rooms: [{ code: "4821", name: "Max-PC", players: 2, max: 4, ver: "R15" }] }),
     join_room: async () => ({ ok: true, online: true }), set_lobby_private: async v => v,
     select_server: async () => ({ ok: true }), host: async () => ({ ok: true, tailscale_ip: "100.110.179.120" }), stop_host: async () => ({ ok: true }),
     play: async () => ({ ok: true }),
@@ -426,7 +474,10 @@ const MOCK = (() => {
     set_display: async () => true,
     profile: async () => ({ driver: "Nico", profiles: [{ slot: 0, name: "gwt", used: true }, { slot: 2, name: "Nico", used: true, online: true }], mac: "00:09:BF:4A:91:2C", name_max: 9, history: hist,
       summary: { races: 3, wins: 1, podium: 3, avg_place: 2, rivals: [{ name: "Max", races: 4, ahead: 2 }, { name: "Lea", races: 4, ahead: 3 }, { name: "Tom", races: 2, ahead: 2 }] } }),
-    set_name: async () => ({ ok: true }), set_driver_name: async () => ({ ok: true }), open_folder: async () => true, set_lang: async l => (P.state.lang = l, l), set_auto_nav: async v => v, set_unlock_all: async v => v, set_intro_seen: async () => true,
+    set_name: async () => ({ ok: true }), set_driver_name: async () => ({ ok: true }), open_folder: async () => true, set_lang: async l => (P.state.lang = l, l), set_auto_nav: async v => v, set_predict: async v => v,
+    host_console: async o => ({ text: o ? "" : "[13:02:11] Cars Race-O-Rama Online Server lauscht auf UDP-Port 27015  (Strg+C beendet)\n[13:02:12] Lobby: Raum online - Code 4821 (öffentlich gelistet)\n[13:02:40] Neuer Spieler TestB (#2)\n[13:02:42] TestB (#2) tritt Raum 1 bei (aid 1)\n", offset: 300, running: true }),
+    host_console_window: async () => true,
+    pad_list: async () => ({ pads: [{ id: 0, name: "Xbox Wireless Controller" }], pad_ok: true, pad_error: "" }), set_unlock_all: async v => v, set_intro_seen: async () => true,
   };
 })();
 if (location.hash.includes("mock")) setTimeout(bootOnce, 50);   // Vorschau im Browser: index.html#mock

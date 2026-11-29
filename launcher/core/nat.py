@@ -17,7 +17,7 @@ import urllib.request
 STUN_SERVERS = [("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302), ("stun1.l.google.com", 19302)]
 PUNCH = b"RORM-PUNCH"          # beide Seiten schicken das, bis die Gegenseite antwortet
 RELAY_PORT = 27016
-MOD_VER = "R14"                # muss zu MOD_VER in server/server.py passen (Lobby zeigt nur gleiche Versionen)
+MOD_VER = "R15"                # muss zu MOD_VER in server/server.py passen (Lobby zeigt nur gleiche Versionen)
 LOBBY_DEFAULT = "https://rorm-lobby.jumboschreinerisduenn.workers.dev"   # Lobby-Worker (lobby-worker/), überschreibbar per lobby_url in user/launcher.json
 MAGIC = 0x2112A442
 if os.environ.get("RORM_STUN"):    # nur für Tests
@@ -134,6 +134,7 @@ class ClientRelay:
         self.out = None
         self.peer = None
         self.ds_addr = None
+        self.side_addr = None
         self.running = False
         self.connected = False
 
@@ -194,16 +195,20 @@ class ClientRelay:
                 except OSError:
                     continue
                 if s is self.local:
-                    self.ds_addr = addr
+                    # Abfragen (Server-Info, Verlauf, Messfahrt-Marken) kommen von anderen Absendern als melonDS:
+                    # deren Antworten getrennt zurückgeben, sonst gehen kurzzeitig Spielpakete an den Falschen
+                    if data.startswith(b"CRRO-"): self.side_addr = addr
+                    else: self.ds_addr = addr
                     try:
                         self.out.sendto(data, self.peer)
                     except OSError:
                         pass
                 elif addr == self.peer and not data.startswith(PUNCH):
                     self.connected = True
-                    if self.ds_addr:
+                    dst = self.side_addr if data.startswith(b"CRRO-") else self.ds_addr
+                    if dst:
                         try:
-                            self.local.sendto(data, self.ds_addr)
+                            self.local.sendto(data, dst)
                         except OSError:
                             pass
             if time.time() - last_keep > 15:            # Router-Lücke offen halten, auch ohne Spiel
