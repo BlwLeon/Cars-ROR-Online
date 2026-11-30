@@ -178,3 +178,24 @@ GetSharedDataAddress: Offset = popcount(aidBitmap & ((1<<aid)-1)) * [info+0x810]
 - Offline-Test mit der Messfahrt: Fehler nach 4 Frames ohne Vorausberechnung Ø 77, mit (Tempo aus 2 Frames) Ø 6 Einheiten.
 - vwm.c pred_apply(): Position aus neuestem echten Block + Tempo x fehlende Frames (max 12), Ausrichtung aus neuestem Block;
   Zähler/Prüfsumme/Runde/Streckenmeter bleiben aus dem Lockstep-Block. Aus per CRNETCFG Byte 58 = 1 (Launcher-Schalter).
+
+
+## R16 (30.11.2026): Absturz Autovia 1 zu viert -> Speicherbudget
+- Symptom: online zu viert Schwarzbild kurz nach dem ersten Sprung auf Autovia 1 (größte Strecke, lädt dort nach);
+  zu zweit/dritt und auf anderen Strecken nie. Wer am Start stehen bleibt (lädt nichts nach), stürzt nicht ab.
+- Ursache: Patch-Code + BSS liegen am Anfang des Main-Heaps (Arena-Lo 0x021147E0 -> hinter __bss_end verschoben).
+  R15 belegte 142 KB, Beta 2 120 KB (dort trat es auch schon auf). R16: 82,6 KB (Puffer nach gemessenen Größen:
+  Spiel-Port-Nachrichten <= 36 B, DS-Block 20 B; REL_N 24/REL_OUT 264, OOO 8, PR_DATA 160, DSH 64, DS_BLK 24, RXN 20, TXN 6).
+  Online zu viert mit R16: Autovia 1 läuft durch.
+- Falle beim Nachstellen: 4 Instanzen in EINEM melonDS-Prozess ("Launch new instance") + Netzwerk (libslirp) ->
+  melonDS 1.1.0 stürzt selbst ab (0xc0000005 in melonDS.exe, Offsets 0x136bb9/0x13b400/0x128bd2), zufällig in
+  Lobby/Fahrzeugwahl/Rennen. Kein gültiger Test! Richtig: 4 getrennte Launcher-Ordner (eigene MAC je user/launcher.json).
+- Speichertest ohne Netzcode: tools/memtest_rom.py (Original-ROM, nur Arena-Lo verschoben) im lokalen DS-WLAN:
+  +146 KB läuft im Original durch -> das Spiel allein hat die Reserve; zusammen mit dem Netz-Betrieb wurde es zu knapp.
+- Overlays: alle zwischen 0x020EFB20 und 0x021147E0 (= alte Arena-Lo), kein Überlapp mit dem Patch.
+- DTCM 0x027C0000: Daten bis 0x027C0EC0, Hauptstack bis 0x027C3B80, IRQ-Stack 1 KB bis 0x027C3F80, SVC 64 B.
+  Gemessen (crash.c, im Server-Log "Stack frei"): IRQ >= 852 B frei, Hauptstack >= 7,6 KB frei -> unkritisch.
+- Ausnahme-Handler (NitroSDK OSi_ExceptionHandler 0x0209C6D8 an 0x027FFD9C): Debugger [0x020E4E18], Benutzer-Handler
+  [0x020E4E20](kontext 0x020E4E44, [0x020E4E1C]) im System-Modus, danach Endlosschleife. crash.c trägt dort einen
+  Absturz-Bildschirm ein (Register, Stack, g_crumb = zuletzt aktiver Patch-Teil).
+- WM_Initialize des Spiels übergibt DMA-Kanal 2 (net.c nutzt jetzt den übergebenen Wert, war fest 2).
