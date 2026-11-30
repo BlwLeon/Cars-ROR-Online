@@ -235,13 +235,27 @@ class EventManager {
 
   async setRaceCount(ev, n) {
     if (!['voting', 'trackvote', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'Dieses Event ist schon beendet.' };
-    if (ev.status === 'trackvote') return { ok: false, msg: 'Bitte erst nach der Strecken-Abstimmung ändern.' };
     if (n < Math.max(1, ev.races.length)) return { ok: false, msg: `Es wurden schon ${ev.races.length} Rennen gefahren.` };
     ev.numRaces = n;
-    if (ev.plan) {           // Plan anpassen: kürzen oder zufällig verlängern
-      const pool = this.rc.trackPool || [];
+    const opts = { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 };
+    const pool = this.rc.trackPool || [];
+    if (ev.status === 'trackvote') {
+      // Abstimmung läuft: Pakete neu erzeugen (Stimmen zurücksetzen – die Pakete sind ja andere)
+      ev.packages = T.makePackages(pool, n, ev.packages.length, opts, this.rng);
+      ev.pkgVotes = {};
+      ev.trackDeadline = this.now() + this.rc.voteSeconds * 1000;
+      this.save(ev);
+      await this.io.edit(ev.channelId, ev.pkgMsgId, R.packageMessage(ev, this.cfg));
+      await this.io.send(ev.channelId, { content: `🔢 Jetzt **${n} Rennen** – die Pakete wurden neu erzeugt, bitte nochmal abstimmen.` });
+      return { ok: true };
+    }
+    if (ev.plan) {           // Plan anpassen: kürzen bzw. verlängern (fehlende Rennen ausgewogen neu gelost)
       if (ev.plan.length > n) ev.plan = ev.plan.slice(0, n);
-      else if (pool.length) ev.plan = ev.plan.concat(T.makePlan(pool, n - ev.plan.length, { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng));
+      else if (pool.length) ev.plan = ev.plan.concat(T.makePlan(pool, n - ev.plan.length, opts, this.rng));
+      if (['hosting', 'running'].includes(ev.status) && ev.races.length < n) {
+        await this.io.send(ev.channelId, { content: '🗺️ **Neuer Streckenplan**\n' + ev.plan.map((e, i) =>
+          `${i < ev.races.length ? '~~' : ''}\`${String(i + 1).padStart(2)}\` ${T.label(e)}${i < ev.races.length ? '~~' : ''}`).join('\n') });
+      }
     }
     if (ev.status === 'confirm' && ev.races.length < n) { ev.status = 'running'; ev.confirmDeadline = null; }
     this.save(ev);

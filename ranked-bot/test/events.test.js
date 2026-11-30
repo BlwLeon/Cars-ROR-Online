@@ -38,6 +38,9 @@ test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', as
     assert.strictEqual(pk.filter((x) => x.glitch).length, 4);
     for (let k = 1; k < 8; k++) assert.notStrictEqual(pk[k].track, pk[k - 1].track, 'nie dieselbe Strecke direkt hintereinander');
   }
+  assert.ok((await em.setRaceCount(store.eventByRc(ev.rc), 3)).ok);       // während der Paketwahl: neu auslosen
+  assert.ok(store.eventByRc(ev.rc).packages.every((pk) => pk.length === 3));
+  assert.ok((await em.setRaceCount(store.eventByRc(ev.rc), 8)).ok);
   for (const [id, n] of [['a', 2], ['b', 2], ['c', 1], ['d', 0]]) await em.votePackage(ev.id, id, n);
   e = store.eventByRc(ev.rc);
   assert.strictEqual(e.pkgChosen, 2); assert.deepStrictEqual(e.plan, e.packages[2]);
@@ -115,4 +118,22 @@ test('Abstimmung läuft ab, fehlendes Rennen manuell nachtragen, Abbruch', async
   await em.cancel(e, 'Test');
   assert.strictEqual(store.eventByRc(ev.rc).status, 'cancelled');
   assert.strictEqual(store.player('a').events, 0);
+});
+
+test('/editraceamount: Pakete und Plan passen sich an', async () => {
+  const { store, em, players } = setup();
+  store.setMeta('races', 2);
+  const ev = await em.create(players);
+  for (const id of ['a', 'b', 'c', 'd']) await em.vote(ev.id, id, 'FFA');
+  let e = store.eventByRc(ev.rc);
+  assert.ok(e.packages.every((p) => p.length === 2), 'neue Lobby: Pakete mit 2 Rennen');
+  assert.ok((await em.setRaceCount(e, 3)).ok);
+  e = store.eventByRc(ev.rc);
+  assert.ok(e.packages.every((p) => p.length === 3), 'während der Abstimmung neu erzeugt');
+  for (const id of ['a', 'b', 'c', 'd']) await em.votePackage(ev.id, id, 0);
+  e = store.eventByRc(ev.rc);
+  assert.ok((await em.setRaceCount(e, 5)).ok);
+  assert.strictEqual(store.eventByRc(ev.rc).plan.length, 5);
+  assert.ok((await em.setRaceCount(store.eventByRc(ev.rc), 2)).ok);
+  assert.strictEqual(store.eventByRc(ev.rc).plan.length, 2);
 });
