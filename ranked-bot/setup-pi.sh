@@ -26,23 +26,23 @@ node_ok() {
 if node_ok; then
   say "Node $(node -v) ist schon installiert"
 else
-  say "Node.js 22 installieren"
-  sudo apt-get update -qq
-  sudo apt-get install -y -qq curl ca-certificates xz-utils
-  if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "x86_64" ]; then
-    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-    sudo apt-get install -y -qq nodejs
-  elif [ "$ARCH" = "armv7l" ]; then
-    # 32-Bit-Pi-OS: offizielles Node-Paket von nodejs.org
-    VER="$(curl -fsSL https://nodejs.org/dist/latest-v22.x/ | grep -o 'node-v22\.[0-9.]*-linux-armv7l\.tar\.xz' | head -1)"
-    [ -n "$VER" ] || die "Node-22-Paket für armv7l nicht gefunden."
-    curl -fsSL "https://nodejs.org/dist/latest-v22.x/$VER" -o /tmp/node.tar.xz
-    sudo tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
-    rm -f /tmp/node.tar.xz
-    hash -r
-  else
-    die "Unbekannte Architektur $ARCH."
-  fi
+  say "Node.js 22 installieren (offizielles Paket von nodejs.org, ohne apt)"
+  case "$ARCH" in
+    aarch64) NARCH=arm64 ;;
+    armv7l)  NARCH=armv7l ;;
+    x86_64)  NARCH=x64 ;;
+    *) die "Unbekannte Architektur $ARCH." ;;
+  esac
+  for t in curl tar xz; do
+    command -v $t >/dev/null || { sudo apt-get install -y -qq curl xz-utils || die "$t fehlt und apt klappt nicht."; break; }
+  done
+  VER="$(curl -fsSL https://nodejs.org/dist/latest-v22.x/ | grep -o "node-v22\.[0-9.]*-linux-$NARCH\.tar\.xz" | head -1)"
+  [ -n "$VER" ] || die "Node-22-Paket für $NARCH nicht gefunden."
+  echo "Lade $VER …"
+  curl -fL --progress-bar "https://nodejs.org/dist/latest-v22.x/$VER" -o /tmp/node.tar.xz
+  sudo tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --exclude='*/README.md' --exclude='*/LICENSE' --exclude='*/CHANGELOG.md'
+  rm -f /tmp/node.tar.xz
+  hash -r
   node_ok || die "Node-Installation hat nicht geklappt ($(node -v 2>/dev/null || echo 'kein node'))."
   say "Node $(node -v) installiert"
 fi
