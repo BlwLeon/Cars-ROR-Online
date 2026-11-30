@@ -31,6 +31,7 @@ struct vdbg {
     u32 clk_ratio;                          // Zähler-Takte je Spiel-Frame x256 (Rennen: Spiel 30 fps, Zähler 60/s)
     u32 ds_shrink;                          // wie oft D wieder verkleinert wurde
     u32 pred_n, pred_k, pred_skip;          // Vorausberechnung: angewendet, letzte Frames voraus, verworfen (Sprung)
+    u32 wm_dma;                             // DMA-Kanal, den das Spiel der WLAN-Bibliothek zugedacht hat
 };
 __attribute__((section(".dbg2"), used)) struct vdbg g_v = { {'C','R','N','E','T','V','W','M'}, 1 };
 
@@ -567,11 +568,12 @@ void vwm_tick(void) {
             u8 h[10]; mcpy(h, my_mac, 6); h[6] = PROTO_VER; h[7] = 0; wr16(h + 8, session_nonce); unrel_add(M_HELLO, h, 10);
         }
         if (g_v.welcomed && (now % 15) == 0) {
-            // Ping + Zustand für das Server-Log: [u32 Zeit][rtt][D][u32 Warte-Frames][u32 Uhr-Halte][Takt/4][D-Wachstum]
-            u8 p[16]; wr32(p, now); p[4] = (u8)(g_v.last_rtt > 255 ? 255 : g_v.last_rtt);
+            // Ping + Zustand für das Server-Log: [u32 Zeit][rtt][D][u32 Warte-Frames][u32 Uhr-Halte][Takt/4][D-Wachstum][DMA]
+            u8 p[17]; wr32(p, now); p[4] = (u8)(g_v.last_rtt > 255 ? 255 : g_v.last_rtt);
             p[5] = (u8)ds_D; wr32(p + 6, g_v.ds_wait); wr32(p + 10, g_v.clk_hold);
             p[14] = (u8)(clk_ratio >> 2 > 255 ? 255 : clk_ratio >> 2); p[15] = (u8)g_v.ds_grow;
-            unrel_add(M_PING, p, 16);
+            p[16] = (u8)g_v.wm_dma;                      // R16D: DMA-Kanal der WLAN-Bibliothek
+            unrel_add(M_PING, p, 17);
         }
     }
     // ausstehendes WM_Initialize beantworten
@@ -604,7 +606,8 @@ void vwm_tick(void) {
 // ---------------- Virtuelle WM-API (ersetzt die Originalfunktionen) ----------------
 #define OPERATING 2
 s32 vwm_hook_020A0A94(void *sysbuf, WMCallback cb, u16 dma) {            // WM_Initialize
-    (void)sysbuf; (void)dma; g_v.last_api = 0;
+    (void)sysbuf; g_v.last_api = 0;
+    { extern u16 net_dma; net_dma = dma; g_v.wm_dma = dma; }
     G_OS_GETMAC(my_mac);
     if (g_v.welcomed && net_status() == NET_UP) { qcb(cb, 0, 1); return OPERATING; }
     init_cb = cb; init_since = net_frame();

@@ -543,7 +543,7 @@ def handle(c, t, d, rseq=0):
         if len(d) >= 16:   # Zustand des Clients (ab R13): D, Warte-Frames, Uhr-Halte, Takt, D-Wachstum
             ratio = max(d[14], 1) * 4          # Zähler-Takte je Spiel-Frame x256
             c.diag = {"D": d[5], "wait": struct.unpack_from('<I', d, 6)[0], "hold": struct.unpack_from('<I', d, 10)[0],
-                      "fps": round(60 * 256 / ratio), "grow": d[15]}
+                      "fps": round(60 * 256 / ratio), "grow": d[15], "dma": d[16] if len(d) >= 17 else None}
             c.rtt_ms = d[4] * 1000.0 * ratio / (60 * 256)
         c.send_unrel(M_PONG, d)
     elif t in (M_HOST_OPEN, M_HOST_UPDATE):
@@ -783,4 +783,4 @@ while True:
         for r in rooms.values():
             log(f"Raum {r.id}: " + ", ".join(f"aid{a}={m.name()} Ping {(m.rtt_ms if m.rtt_ms is not None else m.rtt * 1000):.0f} ms DS {m.stats['ds_in']} Port {m.stats['port_in']}"
                 + (f" offen {len(m.unacked)}/{now - m.ack_progress:.0f}s" if m.unacked else "")
-                + (f" [D {m.diag['D']} wart {m.diag['wait']} halt {m.diag['hold']} {m.diag['fps']}fps +D{m.diag['grow']}]" if m.diag else "") for a, m in r.members.items()))
+                + (f" [D {m.diag['D']} wart {m.diag['wait']} halt {m.diag['hold']} {m.diag['fps']}fps +D{m.diag['grow']}" + (f" DMA{m.diag['dma']}" if m.diag.get('dma') is not None else "") + "]" if m.diag else "") for a, m in r.members.items()))

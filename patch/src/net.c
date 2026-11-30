@@ -220,6 +220,9 @@ static void process_rx(void) {
     }
 }
 
+// DMA-Kanal für die WLAN-Bibliothek: der, den das Spiel selbst an WM_Initialize übergibt (vwm.c).
+// Früher fest 2 – kollidierte mit der Grafik-DMA des Spiels (Absturz Autovia zu viert, melonDS stürzt mit ab).
+u16 net_dma = 0xFFFF;
 void net_start(void) {
     if (g_dbg.state != ST_IDLE && g_dbg.state != ST_FAIL) return;
     if (g_dbg.state == ST_FAIL && g_dbg.ret_init == WM_ERR_OPERATING) { // WM lief schon: nur neu verbinden
@@ -240,7 +243,7 @@ void net_tick(void) {
     switch (st) {
     case ST_INIT:
         ev_flag = 0;
-        g_dbg.ret_init = ((s32 (*)(void *, WMCallback, u16, u32))0x020A0AA4)(wm_sysbuf, cb_init, 2, 0);  // WMi_InitCore (WM_Initialize ist virtualisiert)
+        g_dbg.ret_init = ((s32 (*)(void *, WMCallback, u16, u32))0x020A0AA4)(wm_sysbuf, cb_init, net_dma, 0);  // WMi_InitCore (WM_Initialize ist virtualisiert)
         if (g_dbg.ret_init != WM_ERR_OPERATING) { fail(1); break; }
         g_dbg.state = ST_INIT_WAIT; break;
     case ST_INIT_WAIT:
