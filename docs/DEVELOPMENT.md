@@ -1,6 +1,6 @@
 # Entwickler-Notizen
 
-Stand: Beta 6 (Launcher `1.0.0-beta6`, Mod `R15`), November 2026. Für die Weiterarbeit an einem anderen PC.
+Stand: Beta 7 (Launcher `1.0.0-beta7`, Mod `R16`), November 2026. Für die Weiterarbeit an einem anderen PC.
 
 ## Grundregeln des Projekts
 
@@ -63,7 +63,10 @@ Ordner `ranked-bot/` (Node.js), Anleitung in `ranked-bot/README.md`. Ablauf: `/l
 *Profil → Discord*) → Queue `/c` `/ch` `/d` → Lobby-Kanal, Abstimmung FFA/2v2 → Host startet den Server mit
 **Ranked-Code** (`server.py --ranked CODE`, im Launcher Feld unter *Selbst hosten*) → der Server schickt nach jedem
 Rennen (16 s Nachfrist für späte Zielmeldungen) das Ergebnis über die Lobby-Verbindung → Worker → Bot → Tabelle,
-nach 8 Rennen MMR. Punkte 15/10/6/3. Test ohne Discord: `cd ranked-bot && npm test`.
+nach 8 Rennen MMR. Punkte 15/11/7/2, Start-MMR 1000. Test ohne Discord: `cd ranked-bot && npm test`.
+Läuft auf einem Raspberry Pi (`ranked-bot/setup-pi.sh`, Dienst `rorm-bot`); Updates: `src/` per scp, danach
+`node fix-config.js` und `sudo systemctl restart rorm-bot`. Im Launcher hinter *Einstellungen → Allgemein →
+Ranglisten-Funktionen anzeigen*.
 Worker braucht dafür das Secret `BOT_SECRET` (siehe `lobby-worker/README.md`).
 
 ## Vorausberechnung der Gegner (Beta 6)
@@ -87,9 +90,12 @@ Offline-Auswertung mit der Messfahrt: Abstand zur echten Position Ø 116 → 17 
    einmal `xattr -cr "/Applications/RORM Online.app"`.
 5. Lobby-Worker nur neu deployen, wenn `lobby-worker/src` geändert wurde.
 
-## Offene Punkte (Stand Beta 6)
+## Offene Punkte (Stand Beta 7)
 
 * Playtest der Vorausberechnung mit mehreren Leuten an verschiedenen Anschlüssen (Schalter an/aus vergleichen).
 * macOS-Version in ein Release aufnehmen, sobald am Mac getestet (Lobby, Konsole, Controller).
 * OpenGL-Schwarzbild in melonDS (auch offline) – Hinweis im Launcher, Ursache bei melonDS.
+* Speicherbudget des Patches im Blick behalten (R16: 83 KB, siehe RE_NOTES „R16“). Neue Puffer nur nach Messung.
+  Lokale 4-Spieler-Tests mit getrennten Launcher-Ordnern, NICHT mit melonDS-„Launch new instance“ (stürzt selbst ab).
+* Feedback zum Ruckeln der Gegner sammeln; Ranked-Saisons (Archiv der Endtabelle) für 1.0.0.
 * Evtl. die Durchdringung bei Wandtreffern verkleinern (Teil-Vorausberechnung) – erst nach dem Playtest entscheiden.

@@ -13,11 +13,12 @@
   <a href="README.md">🇬🇧 English version</a>
 </p>
 
-> **Status: Beta 6** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
+> **Status: Beta 7** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
 > getestet – mit kleinen Ecken und Kanten ist aber zu rechnen. Fehlermeldungen sind sehr willkommen
 > (siehe [Mithelfen](#mithelfen)).
 >
-> **Neu in Beta 6:** Online spielen **ohne VPN** – Raum hosten und den Freunden einen 4-stelligen Raumcode geben.
+> **Neu in Beta 7:** [Ranked-Modus](#ranked-community-discord) mit dem Community-Discord, und der Absturz zu viert auf
+> Autovia ist behoben. Seit Beta 6 geht online **ohne VPN** – Raum hosten und einen 4-stelligen Raumcode weitergeben.
 
 ---
 
@@ -69,6 +70,8 @@ startet das Spiel mit einem Klick.
   einem eigenen Fenster) öffnen und zeigt Spielernamen statt IP-Adressen
 * 🏎️ **Vorausberechnung der Gegner** – andere Autos erscheinen dort, wo sie jetzt sind, nicht wo sie vor ein
   paar Frames waren (abschaltbar unter *Einstellungen → Allgemein*)
+* 🏆 **Ranked-Modus** – Ranglistenrennen der Community mit MMR, Rängen und automatischer Wertung über den
+  [Ranked-Discord](https://discord.gg/nRWZTUdSYg) (einschalten unter *Einstellungen → Allgemein → Ranglisten-Funktionen anzeigen*)
 * 🔓 **Online alles freigeschaltet** – eigenes Online-Profil (Profilplatz 3) mit allen Autos und Strecken;
   deine Story-Profile bleiben unberührt
 * 📊 **Profil & Statistik** – Rennen, Siege, Ø Platz und häufigste Gegner; Klick auf ein Rennen zeigt alle Fahrer
@@ -123,6 +126,22 @@ der Launcher fragt vor dem ersten Start danach.
 Der Host sollte an einem normalen Heimanschluss hängen (WLAN/Kabel). Hosten über **mobile Daten**
 (Handy-Hotspot) klappt meist nicht, weil Mobilfunknetze keine Verbindungen von außen hereinlassen – Beitreten über
 mobile Daten funktioniert.
+
+**„Keine direkte Verbindung zum Host“?** Meist blockiert die Windows-Firewall den Launcher (bzw. beim Host den
+Server) – vor allem nach dem Entpacken einer neuen Version in einen neuen Ordner, weil Windows sich die Freigabe pro
+Programmpfad merkt. `RORM Online.exe` und `server\RORM-Server.exe` für private **und** öffentliche Netzwerke
+zulassen (*Windows-Sicherheit → Firewall → App durch die Firewall zulassen*).
+
+### Ranked (Community-Discord)
+
+Ranglistenrennen organisiert ein Community-Bot im **[Ranked-Discord](https://discord.gg/nRWZTUdSYg)**:
+1. Im Launcher: *Einstellungen → Allgemein* → **Ranglisten-Funktionen anzeigen** (beim ersten Mal erscheint ein kurzer Hinweis).
+2. Im Discord `/link` eingeben und den Code unter *Profil → Discord (Ranked)* eintragen → **Verknüpfen**.
+3. Mit `/c` in die Queue (`/ch`, wenn du hosten kannst). Zu viert legt der Bot einen Lobby-Kanal an: FFA/2v2 und ein
+   Streckenpaket wählen. Der Host trägt unter *Selbst hosten* den **Ranked-Code** aus dem Kanal ein und startet den
+   Server, alle treten dem Raum bei. Die Rennen werden automatisch gewertet, danach ändern sich MMR und Rang.
+
+Der Bot ist Open Source ([`ranked-bot/`](ranked-bot/), mit Einrichtungsanleitung) und läuft überall mit Node.js.
 
 ### Über Tailscale / VPN / LAN
 
@@ -206,6 +225,9 @@ in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), Notizen zu den Interna des Spie
 * Online-Räume lassen sich nicht über mobile Daten oder hinter sehr strengem NAT hosten (Beitreten geht) – dann
   Tailscale nutzen.
 * Echte DS-Hardware ist nicht getestet.
+* Der Online-Patch teilt sich die 4 MB Arbeitsspeicher des DS mit dem Spiel. Seit Beta 7 braucht er 83 KB; mit mehr
+  ging zu viert auf Autovia der Speicher aus. Stürzt das Spiel ab, erscheint ein blauer Absturz-Bildschirm mit
+  Details – bitte einen Screenshot schicken.
 * Mit den OpenGL-Renderern zeigt melonDS in diesem Spiel manchmal ein schwarzes Bild (auch offline, nach 10–50
   Minuten). Dann in den Launcher-Einstellungen auf den Software-Renderer wechseln.
 * Rennen erscheinen nur im Profil, solange der Server, auf dem sie gefahren wurden, noch läuft.

@@ -13,10 +13,11 @@
   <a href="README.de.md">🇩🇪 Deutsche Version</a>
 </p>
 
-> **Status: beta 6** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
+> **Status: beta 7** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
 > but expect rough edges. Bug reports are very welcome (see [Contributing](#contributing--help-wanted)).
 >
-> **New in beta 6:** play online **without a VPN** – host a room and give your friends a 4-digit room code.
+> **New in beta 7:** [ranked mode](#ranked-community-discord) with the community Discord, and the 4-player crash on
+> Autovia is fixed. Since beta 6 you can play online **without a VPN** – host a room and share a 4-digit room code.
 
 ---
 
@@ -65,6 +66,8 @@ starts the game with one click.
   (or in a separate window) and shows player names instead of IP addresses
 * 🏎️ **Opponent prediction** – other cars are shown where they are now, not where they were a few frames ago
   (can be switched off under *Settings → General*)
+* 🏆 **Ranked mode** – community ranked races with MMR, ranks and automatic scoring via the
+  [ranked Discord](https://discord.gg/nRWZTUdSYg) (turn on under *Settings → General → Show ranked features*)
 * 🔓 **Everything unlocked online** – a separate online profile (profile slot 3) with all cars and tracks;
   your own story profiles stay untouched
 * 📊 **Profile & stats** – races, wins, average place and your most frequent rivals; click a race to see every
@@ -116,6 +119,22 @@ launcher asks for it before the first start.
 
 The host should be on a normal home connection (Wi-Fi/cable). Hosting from **mobile data** (phone hotspot)
 usually does not work, because mobile networks do not let anyone connect in – joining via mobile data works.
+
+**"No direct connection to the host"?** Most often Windows Firewall blocks the launcher (or, on the host, the
+server) – especially after unpacking a new version into a new folder, because Windows remembers the permission per
+program path. Allow `RORM Online.exe` and `server\RORM-Server.exe` for private **and** public networks
+(*Windows Security → Firewall → Allow an app through firewall*).
+
+### Ranked (community Discord)
+
+Ranked races are run by a community bot in the **[ranked Discord](https://discord.gg/nRWZTUdSYg)**:
+1. In the launcher: *Settings → General* → **Show ranked features** (the first time it shows a short notice).
+2. In Discord type `/link`, then enter the code under *Profile → Discord (ranked)* → **Link**.
+3. Join the queue with `/c` (`/ch` if you can host). With four players the bot opens a lobby channel: vote FFA/2v2
+   and a track package. The host enters the **ranked code** from the channel under *Host yourself* and starts the
+   server; everyone joins the room. Races are scored automatically, and after the event your MMR and rank update.
+
+The bot is open source ([`ranked-bot/`](ranked-bot/), German setup guide) and runs on anything with Node.js.
 
 ### Via Tailscale / VPN / LAN
 
@@ -197,6 +216,9 @@ Developer notes (German) – project layout, release process, lobby deployment, 
   appears a bit inside it before it glides back. Without prediction the car would lag behind by the same distance.
 * Online rooms cannot be hosted from mobile data or behind very strict NATs (joining works) – use Tailscale then.
 * Real DS hardware has not been tested.
+* The online patch has to share the DS's 4 MB of RAM with the game. Since beta 7 it uses 83 KB; with more it ran
+  out of memory with four players on Autovia. If the game crashes, a blue crash screen with details appears –
+  please send a screenshot.
 * With the OpenGL renderers, melonDS sometimes shows a black screen in this game (also offline, after 10–50 minutes).
   If that happens, switch to the Software renderer in the launcher settings.
 * Races only appear in your profile while the server that hosted them is still running.
