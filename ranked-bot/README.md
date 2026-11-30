@@ -54,6 +54,7 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
 | `/closechannel` | beendete Lobby: Kanal sofort löschen statt nach 60 Minuten | Admins |
 | `/penalty player amount [reason]` | MMR-Strafe (z. B. Verlassen, unsportlich), öffentlich im Ergebnis-Kanal, steht bei `/mmr` | Admins |
+| `/togglemessageclear` | im aktuellen Kanal normale Nachrichten löschen (nur Befehle) – an/aus; Startwert `channels.commandOnly` (queue-join, verify). Admins dürfen weiter schreiben. Bot braucht dort „Nachrichten verwalten“ | Admins |
 | `/syncroles` | allen Ranked-Spielern die Rolle ihres aktuellen Rangs geben (z. B. nach dem Anlegen der Rollen) | Admins |
 | `/reseteverything [links]` | ALLE Ranked-Daten löschen (MMR, Statistik, Events; mit `links:true` auch die Verknüpfungen) – mit Bestätigungsknopf, vorher automatisches Backup in `data/` | nur Administrator |
 | `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |

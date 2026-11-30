@@ -6,7 +6,12 @@
     "queue": "queue-join",
     "lobbyCategory": "Ranked Lobbies",
     "results": "ranked-results",
-    "leaderboard": "leaderboard"
+    "leaderboard": "leaderboard",
+    "commandOnly": [
+      "queue-join",
+      "verify"
+    ],
+    "commandOnlyAllowAdmins": true
   },
   "adminRoles": [
     "Admin",

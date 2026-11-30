@@ -136,13 +136,43 @@ async function resetEverything(links) {
   return { ok: true, n: r.ids.length };
 }
 
+// ---- Nur-Befehle-Kanäle: normale Nachrichten werden gelöscht (/togglemessageclear schaltet je Kanal um) ----
+// Gespeichert als Kanal-IDs in meta 'clear_channels'; beim ersten Start aus config.json channels.commandOnly (Namen/IDs).
+function clearChannels() {
+  const v = store.getMeta('clear_channels');
+  if (v) return new Set(JSON.parse(v));
+  const ids = (cfg.channels.commandOnly || []).map((n) => (guild.channels.cache.get(n) || byName(n))?.id).filter(Boolean);
+  store.setMeta('clear_channels', JSON.stringify(ids));
+  return new Set(ids);
+}
+function toggleClear(chId) {
+  const s = clearChannels();
+  const on = !s.has(chId);
+  if (on) s.add(chId); else s.delete(chId);
+  store.setMeta('clear_channels', JSON.stringify([...s]));
+  return on;
+}
+const lastHint = new Map();
+async function onMessage(m) {
+  if (!guild || m.guildId !== guild.id || m.author?.bot || m.system || m.webhookId) return;
+  if (!clearChannels().has(m.channelId)) return;
+  if (cfg.channels.commandOnlyAllowAdmins !== false && isAdmin(m.member)) return;
+  await m.delete().catch((e) => console.warn('[clear]', e?.code === 50013 ? 'Bot braucht "Nachrichten verwalten" in diesem Kanal' : e?.message));
+  const t = lastHint.get(m.author.id) || 0;             // Hinweis höchstens einmal pro Minute und Person, verschwindet nach 8 s
+  if (Date.now() - t < 60000) return;
+  lastHint.set(m.author.id, Date.now());
+  const hint = await m.channel.send({ content: `<@${m.author.id}> only commands work here – e.g. \`/c\`, \`/d\`, \`/queue\`, \`/link\`.`,
+    allowedMentions: { users: [m.author.id] } }).catch(() => null);
+  if (hint) setTimeout(() => hint.delete().catch(() => {}), 8000);
+}
+
 // Strafen öffentlich im Ergebnis-Kanal, danach Rangliste neu
 async function announce(text) {
   if (text) await sendTo(cfg.channels.results, { content: text, allowedMentions: { users: [] } }).catch(() => {});
   await io.refreshLeaderboard();
 }
 
-const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce });
+const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce, toggleClear });
 
 function setup(client) {
 client.once(Events.ClientReady, async () => {
@@ -204,6 +234,7 @@ client.on('interactionCreate', async (i) => {
 });
 
 client.on('guildMemberAdd', (m) => { if (m.guild.id === cfg.guildId) roles.onJoin(m); });
+client.on('messageCreate', (m) => { onMessage(m).catch((e) => console.warn('[clear]', e?.message ?? e)); });
 }
 
 // Neue Mitglieder automatisch "Placement": braucht den "Server Members Intent" (Discord Developer Portal -> Bot).
@@ -211,7 +242,8 @@ client.on('guildMemberAdd', (m) => { if (m.guild.id === cfg.guildId) roles.onJoi
 async function boot() {
   const members = cfg.roles?.enabled !== false && cfg.roles?.autoPlacementOnJoin !== false;
   const make = (withMembers) => {
-    client = new Client({ intents: withMembers ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] : [GatewayIntentBits.Guilds] });
+    const base = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages];     // GuildMessages: Nur-Befehle-Kanäle (nicht privilegiert)
+    client = new Client({ intents: withMembers ? [...base, GatewayIntentBits.GuildMembers] : base });
     setup(client);
   };
   make(members);

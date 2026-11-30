@@ -53,6 +53,8 @@ function definitions(cfg) {
     new SlashCommandBuilder().setName('reseteverything').setDescription('Admin: delete ALL ranked data (MMR, stats, events) – asks for confirmation')
       .addBooleanOption((o) => o.setName('links').setDescription('Also remove all launcher links (everyone has to /link again)'))
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder().setName('togglemessageclear').setDescription('Admin: in THIS channel delete normal messages (commands only) – on/off')
+      .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('syncroles').setDescription('Admin: give every ranked player the role of their current rank')
       .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('closechannel').setDescription('Admin: delete the channel of a finished lobby right away')
@@ -60,7 +62,7 @@ function definitions(cfg) {
   ].map((c) => c.setDMPermission(false).toJSON());
 }
 
-function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce }) {
+function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce, toggleClear }) {
   const name = (i) => i.member?.displayName ?? i.user.globalName ?? i.user.username;
   const eph = (i, content) => i.reply({ content, ephemeral: true });
   const lobbyEvent = (i) => {
@@ -170,6 +172,13 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
         components: [{ type: 1, components: [
           { type: 2, style: 4, label: 'Yes, reset everything', custom_id: `reset:${i.user.id}:${links ? 1 : 0}:${Date.now()}` },
           { type: 2, style: 2, label: 'Cancel', custom_id: `reset:${i.user.id}:cancel` }] }] });
+    },
+    async togglemessageclear(i) {
+      if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
+      const on = toggleClear(i.channelId);
+      return i.reply({ content: on
+        ? '🧹 **Commands only** in this channel: normal messages are deleted (admins may still write). The bot needs "Manage Messages" here.'
+        : '💬 Normal messages are allowed in this channel again.' });
     },
     async syncroles(i) {
       if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
