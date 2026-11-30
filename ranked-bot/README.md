@@ -39,6 +39,7 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | Befehl | Wo | Wer |
 |---|---|---|
 | `/link` | überall | alle – Code für den Launcher |
+| `/unlink [player]` | überall | alle – eigene Launcher-Verknüpfungen löschen (MMR bleibt); Admins auch für andere |
 | `/c` · `/ch` · `/d` | `#queue-join` (`/ch` auch in der Lobby: als Host melden) | verknüpfte Spieler |
 | `/table` | Lobby | alle |
 | `/edittable race player place` | Lobby | Spieler der Lobby, Admins |

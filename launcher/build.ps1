@@ -1,11 +1,13 @@
 ﻿# Baut das fertige Windows-Paket: release\RORM-Online\ (+ Zip)
 #   RORM Online.exe (Launcher), server\RORM-Server.exe, melonDS\, mod\net.elf, LICENSE, Lies-mich
 # Voraussetzung: Python 3.11+ und Internet (Pakete + melonDS-Download)
-param([string]$Version = "1.0.0-beta1", [switch]$OwnBootloader)
+param([string]$Version = "", [switch]$OwnBootloader)
 # -OwnBootloader: PyInstaller-Starter selbst aus dem Quellcode kompilieren (braucht einen C-Compiler, z. B. Visual Studio
 # Build Tools). Der vorgefertigte Starter steckt auch in Schadsoftware und wird deshalb oft von Virenscannern gemeldet.
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot; $repo = Split-Path $here -Parent
+# ohne -Version: die Version aus main.py (VERSION = "...")
+if (-not $Version) { $Version = (Select-String -Path (Join-Path $here "main.py") -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value }
 Set-Location $here
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe $($a -join ' ') fehlgeschlagen ($LASTEXITCODE)" } }
 

@@ -9,6 +9,8 @@ const ADMIN = PermissionFlagsBits.ManageMessages;
 function definitions(cfg) {
   return [
     new SlashCommandBuilder().setName('link').setDescription('Link the launcher to your Discord account (get a code for the launcher)'),
+    new SlashCommandBuilder().setName('unlink').setDescription('Remove all launchers linked to your account (admins: of another player)')
+      .addUserOption((o) => o.setName('player').setDescription('Admin only: player to unlink (empty = you)')),
     new SlashCommandBuilder().setName('c').setDescription('Join the ranked queue'),
     new SlashCommandBuilder().setName('ch').setDescription('Join the queue and offer to host (inside a lobby: volunteer as host)'),
     new SlashCommandBuilder().setName('d').setDescription('Leave the ranked queue'),
@@ -79,6 +81,17 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
       return eph(i, `🔗 Your code: **\`${code}\`** (valid for ${cfg.ranked.linkCodeMinutes} minutes)\n` +
         'Launcher → *Profile* → *Discord (ranked)*: enter the code → **Link**.' +
         (n ? `\n*PCs already linked: ${n}. Another PC will be added.*` : ''));
+    },
+    async unlink(i) {
+      const u = i.options.getUser('player') ?? i.user;
+      if (u.id !== i.user.id && !isAdmin(i.member)) return eph(i, 'Only admins can unlink other players.');
+      const active = events.activeFor(u.id);
+      if (active) return eph(i, `Not possible during a running lobby (Lobby ${active.num}).`);
+      store.queueRemove(u.id);
+      const n = store.unlink(u.id);
+      const who = u.id === i.user.id ? 'Your account' : `**${u.username}**`;
+      return eph(i, n ? `🔓 ${who}: ${n} launcher${n === 1 ? '' : 's'} unlinked. MMR and stats are kept. Use \`/link\` to link again.`
+        : `${who} had no linked launcher.`);
     },
     c: (i) => join(i, false),
     ch: (i) => join(i, true),

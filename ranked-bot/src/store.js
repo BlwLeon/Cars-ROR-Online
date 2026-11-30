@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
   }
   macsOf(discordId) { return this.q('SELECT mac FROM links WHERE discord_id=?').all(discordId).map((r) => r.mac); }
   userOfMac(mac) { return this.q('SELECT discord_id FROM links WHERE mac=?').get(mac)?.discord_id ?? null; }
-  unlink(discordId) { this.q('DELETE FROM links WHERE discord_id=?').run(discordId); }
+  unlink(discordId) { return Number(this.q('DELETE FROM links WHERE discord_id=?').run(discordId).changes); }
 
   // ---- Spieler / MMR ----
   player(id) { return this.q('SELECT * FROM players WHERE discord_id=?').get(id) || null; }
