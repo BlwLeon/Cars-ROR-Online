@@ -479,7 +479,7 @@ if (window.pywebview && window.pywebview.api && window.pywebview.api.state) boot
 else window.addEventListener("pywebviewready", bootOnce);
 // Vorschau im Browser (ohne Python): Beispieldaten
 const MOCK = (() => {
-  const P = { state: { version: "1.0.0-beta1", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
+  const P = { state: { version: "1.0.0-beta7", discord_user: location.hash.includes("ranked") ? "marlo" : "", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
     lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, ranked: location.hash.includes("ranked"), ranked_seen: false, ranked_discord: "https://discord.gg/nRWZTUdSYg", intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true,
     lobby: true, lobby_host: location.hash.includes("host") ? { code: "4821", public: true, status: "online" } : null } };
   const keys = ["A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"];
@@ -492,9 +492,9 @@ const MOCK = (() => {
   return {
     state: async () => P.state, pick_rom: async () => "F:/Spiele/cars.nds", setup_rom: async () => ({ ok: true, msg: "ROM erkannt: Cars - Race-O-Rama (Europe) (En,Es,It)" }),
     search_servers: async () => (await new Promise(r => setTimeout(r, 300)), { ok: true, tailscale: true, servers: [
-      { name: "DESKTOP-NICO", ip: "127.0.0.1", local: true, device: "dieser PC", ping_ms: 2, mod: "R10", port: 27015, rooms: [{ players: 2, max: 4, open: true }] },
-      { name: "Max-PC", ip: "100.92.38.1", local: false, device: "max-pc", ping_ms: 24, mod: "R10", port: 27015, rooms: [] }] }),
-    lobby_rooms: async () => ({ ok: true, rooms: [{ code: "4821", name: "Max-PC", players: 2, max: 4, ver: "R15" }] }),
+      { name: "DESKTOP-NICO", ip: "127.0.0.1", local: true, device: "dieser PC", ping_ms: 2, mod: "R16", port: 27015, rooms: [{ players: 2, max: 4, open: true }] },
+      { name: "Max-PC", ip: "100.92.38.1", local: false, device: "max-pc", ping_ms: 24, mod: "R16", port: 27015, rooms: [] }] }),
+    lobby_rooms: async () => ({ ok: true, rooms: [{ code: "4821", name: "Max-PC", players: 2, max: 4, ver: "R16" }] }),
     join_room: async () => ({ ok: true, online: true }), set_lobby_private: async v => v,
     select_server: async () => ({ ok: true }), host: async () => ({ ok: true, tailscale_ip: "100.110.179.120" }), stop_host: async () => ({ ok: true }),
     play: async () => ({ ok: true }),
