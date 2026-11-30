@@ -17,9 +17,9 @@
     "races": 8,
     "points": [
       15,
-      10,
-      6,
-      3
+      11,
+      7,
+      2
     ],
     "voteSeconds": 90,
     "confirmMinutes": 5,
@@ -28,28 +28,101 @@
     "linkCodeMinutes": 10,
     "trackPackages": 4,
     "glitchShare": 0.5,
-    "maxTrackRepeat": 2,
+    "maxTrackRepeat": 1,
     "enforceTracks": true,
     "trackPool": [
-      { "track": 0, "variant": 0, "name": "Autovia 1" },
-      { "track": 0, "variant": 1, "name": "Autovia 2" },
-      { "track": 1, "variant": 0, "name": "Tailfin Pass 1" },
-      { "track": 1, "variant": 1, "name": "Tailfin Pass 2" },
-      { "track": 1, "variant": 2, "name": "Tailfin Pass 3" },
-      { "track": 2, "variant": null, "name": "Radiator Springs Speedway" },
-      { "track": 3, "variant": 0, "name": "Motoropolis 1" },
-      { "track": 3, "variant": 1, "name": "Motoropolis 2" },
-      { "track": 4, "variant": 0, "name": "Ornament Valley 1" },
-      { "track": 4, "variant": 1, "name": "Ornament Valley 2" },
-      { "track": 4, "variant": 2, "name": "Ornament Valley 3" },
-      { "track": 5, "variant": 0, "name": "Santa Carburera 1" },
-      { "track": 5, "variant": 1, "name": "Santa Carburera 2" },
-      { "track": 5, "variant": 2, "name": "Santa Carburera 3" },
-      { "track": 6, "variant": 0, "name": "Radiator Springs 1" },
-      { "track": 6, "variant": 1, "name": "Radiator Springs 2" },
-      { "track": 6, "variant": 2, "name": "Radiator Springs 3" },
-      { "track": 9, "variant": null, "name": "Mine Shaft" }
-    ]
+      {
+        "track": 0,
+        "variant": 0,
+        "name": "Autovia 1"
+      },
+      {
+        "track": 0,
+        "variant": 1,
+        "name": "Autovia 2"
+      },
+      {
+        "track": 1,
+        "variant": 0,
+        "name": "Tailfin Pass 1"
+      },
+      {
+        "track": 1,
+        "variant": 1,
+        "name": "Tailfin Pass 2"
+      },
+      {
+        "track": 1,
+        "variant": 2,
+        "name": "Tailfin Pass 3"
+      },
+      {
+        "track": 2,
+        "variant": null,
+        "name": "Radiator Springs Speedway"
+      },
+      {
+        "track": 3,
+        "variant": 0,
+        "name": "Motoropolis 1"
+      },
+      {
+        "track": 3,
+        "variant": 1,
+        "name": "Motoropolis 2"
+      },
+      {
+        "track": 4,
+        "variant": 0,
+        "name": "Ornament Valley 1"
+      },
+      {
+        "track": 4,
+        "variant": 1,
+        "name": "Ornament Valley 2"
+      },
+      {
+        "track": 4,
+        "variant": 2,
+        "name": "Ornament Valley 3"
+      },
+      {
+        "track": 5,
+        "variant": 0,
+        "name": "Santa Carburera 1"
+      },
+      {
+        "track": 5,
+        "variant": 1,
+        "name": "Santa Carburera 2"
+      },
+      {
+        "track": 5,
+        "variant": 2,
+        "name": "Santa Carburera 3"
+      },
+      {
+        "track": 6,
+        "variant": 0,
+        "name": "Radiator Springs 1"
+      },
+      {
+        "track": 6,
+        "variant": 1,
+        "name": "Radiator Springs 2"
+      },
+      {
+        "track": 6,
+        "variant": 2,
+        "name": "Radiator Springs 3"
+      },
+      {
+        "track": 9,
+        "variant": null,
+        "name": "Mine Shaft"
+      }
+    ],
+    "dcBonus": 2
   },
   "mmr": {
     "start": 1000,
@@ -63,25 +136,36 @@
   "ranks": [
     {
       "name": "🟫 Bronze",
-      "min": 0
+      "min": 0,
+      "role": "Bronze"
     },
     {
       "name": "⬜ Silver",
-      "min": 900
+      "min": 900,
+      "role": "Silver"
     },
     {
       "name": "🟨 Gold",
-      "min": 1100
+      "min": 1100,
+      "role": "Gold"
     },
     {
       "name": "🟦 Platinum",
-      "min": 1300
+      "min": 1300,
+      "role": "Platinum"
     },
     {
       "name": "💎 Diamond",
-      "min": 1500
+      "min": 1500,
+      "role": "Diamond"
     }
   ],
+  "roles": {
+    "enabled": true,
+    "placement": "Placement",
+    "placementEvents": 1,
+    "autoPlacementOnJoin": true
+  },
   "export": {
     "publicJson": "data/public/leaderboard.json"
   }

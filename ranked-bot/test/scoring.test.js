@@ -74,3 +74,21 @@ test('Streckenplan: Wiederholungen begrenzt, Kategorie ausgeglichen, Prüfung', 
   assert.ok(matchesPlan({ track: 9, variant: 0 }, { track: 9, variant: null }));
   assert.ok(!matchesPlan({ track: 2, variant: 0 }, { track: 9, variant: null }));
 });
+
+test('Punkte 15/11/7/2: im 2v2 ist Platz 1+4 einen Punkt schlechter als 2+3', () => {
+  const p = require('../config.example.json').ranked.points;
+  assert.strictEqual((p[0] + p[3]) - (p[1] + p[2]), -1);
+  for (let i = 1; i < p.length; i++) assert.ok(p[i] < p[i - 1], 'streng fallend');
+});
+
+test('Streckenpakete ohne doppelte Varianten (solange der Pool reicht)', () => {
+  const { makePlan } = require('../src/tracks');
+  const pool = require('../config.example.json').ranked.trackPool;
+  let seed = 1; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 200; k++) {
+    const plan = makePlan(pool, 8, { maxRepeat: 1 }, rng);
+    assert.strictEqual(new Set(plan.map((e) => `${e.track}:${e.variant}`)).size, 8);
+    for (let i = 1; i < plan.length; i++) assert.notStrictEqual(plan[i].track, plan[i - 1].track);
+  }
+  assert.strictEqual(makePlan(pool, 30, { maxRepeat: 1 }, rng).length, 30);   // mehr Rennen als Varianten geht trotzdem
+});

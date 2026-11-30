@@ -43,11 +43,14 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/c` · `/ch` · `/d` | `#queue-join` (`/ch` auch in der Lobby: als Host melden) | verknüpfte Spieler |
 | `/table` | Lobby | alle |
 | `/edittable race player place` | Lobby | Spieler der Lobby, Admins |
+| `/dcpoints player race` | Lobby: Spieler, der durch Verbindungsabbruch Letzter war (oder gar nicht im Rennen), bekommt die Punkte des letzten Platzes + `dcBonus` (2) | Spieler der Lobby, Admins |
 | `/mmr [player]` · `/leaderboard` · `/h2h a b` · `/track track` | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
 | `/closechannel` | beendete Lobby: Kanal sofort löschen statt nach 60 Minuten | Admins |
+| `/syncroles` | allen Ranked-Spielern die Rolle ihres aktuellen Rangs geben (z. B. nach dem Anlegen der Rollen) | Admins |
+| `/reseteverything [links]` | ALLE Ranked-Daten löschen (MMR, Statistik, Events; mit `links:true` auch die Verknüpfungen) – mit Bestätigungsknopf, vorher automatisches Backup in `data/` | nur Administrator |
 | `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |
 | `/editraceamount amount` | in einer Lobby: Rennanzahl nur dieser Lobby · sonst: Standard für neue Lobbys | Admins |
 
@@ -60,14 +63,16 @@ dann die Plätze der Reihe nach setzen. Jede Änderung wird im Kanal protokollie
 
 `config.json → ranked.trackPool`: alle Strecken/Varianten, aus denen gelost wird (`variant` = Variante − 1 wie im
 Server-Log, `null` = Strecke hat nur eine Variante). Weitere Einstellungen: `trackPackages` (Anzahl Pakete, 0/1 =
-ohne Abstimmung), `glitchShare` (Anteil Glitch-Rennen), `maxTrackRepeat`, `enforceTracks` (falsche Strecke nicht werten).
+ohne Abstimmung), `glitchShare` (Anteil Glitch-Rennen), `maxTrackRepeat` (1 = keine Strecke doppelt in einem Paket; nur bei
+mehr Rennen als Varianten im Pool wird automatisch wiederholt), `enforceTracks` (falsche Strecke nicht werten).
 Ohne `trackPool` wählt der Host frei wie bisher.
 
 ## Punkte und MMR
 
-**Punkte pro Rennen:** 15 / 10 / 6 / 3 (Platz 1–4, `config.json → ranked.points`). Ausgezählte (DNF) bekommen die Punkte
+**Punkte pro Rennen:** 15 / 11 / 7 / 2 (Platz 1–4, `config.json → ranked.points`). Gewählt, damit im 2v2 ein Team mit
+Platz 1+4 (17) knapp hinter einem Team mit 2+3 (18) liegt; die Abstände 4/4/5 halten FFA ausgewogen. Ausgezählte (DNF) bekommen die Punkte
 des Platzes, auf dem das Spiel sie gewertet hat; wer gar nicht im Rennen war (Verbindung verloren), bekommt 0.
-Platzierungen werden unter den Lobby-Spielern neu durchgezählt (Fremde im Raum zählen nicht).
+Platzierungen werden unter den Lobby-Spielern neu durchgezählt (Fremde im Raum zählen nicht). Verbindungsabbruch: `/dcpoints`.
 
 **Endplatzierung:** nach Gesamtpunkten (2v2: Teampunkte), gleiche Punkte = gleicher Platz.
 
@@ -118,6 +123,13 @@ Applications kann weiterverwendet werden).
 5. Die Admin-Befehle (`/stop`, `/forcestart`, `/forceclose`, `/editraceamount`, `/submit`, `/closechannel`) sind standardmäßig nur für Mitglieder mit „Nachrichten verwalten“ sichtbar; unter
    *Servereinstellungen → Integrationen → Bot* lassen sie sich für eure Admin-Rollen freigeben. Zusätzlich prüft der
    Bot selbst: Administrator-Recht oder eine Rolle aus `adminRoles`.
+
+6. **Rang-Rollen** (optional, `config.json → roles`): Rollen `Placement`, `Bronze`, `Silver`, `Gold`, `Platinum`, `Diamond`
+   anlegen (Namen = `ranks[].role` bzw. `roles.placement`). Die **Rolle des Bots muss in der Rollenliste über diesen
+   Rollen stehen**, sonst darf er sie nicht vergeben. Der Bot setzt die Rolle nach jedem Event, bei `/link` und mit
+   `/syncroles`; bis `roles.placementEvents` (1) gewertete Events gilt `Placement`.
+   Neue Mitglieder bekommen `Placement` automatisch, wenn im Developer Portal unter *Bot → Privileged Gateway Intents*
+   der **Server Members Intent** an ist (sonst startet der Bot ohne diese Funktion und meldet das im Log).
 
 **Tests ohne Discord:** `npm test` (Punkte, Tabellen, MMR, kompletter Event-Ablauf).
 

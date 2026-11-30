@@ -1,5 +1,5 @@
 // Messages/embeds as plain Discord API objects (discord.js accepts them directly).
-const { standings, pointsFor } = require('./scoring');
+const { standings, racePoints } = require('./scoring');
 const { rankName } = require('./mmr');
 const { label } = require('./tracks');
 
@@ -77,7 +77,8 @@ function raceEmbed(ev, cfg, idx) {
   const r = ev.races[idx], pts = cfg.ranked.points;
   const order = ev.lineup.map((p) => ({ p, rank: r.ranks[p.id] ?? 0 }))
     .sort((a, b) => (a.rank || 99) - (b.rank || 99));
-  const lines = order.map(({ p, rank }) => `${rank ? medal(rank) : '❌'} ${p.name} — **+${pointsFor(rank, pts)}**${r.dnf?.includes(p.id) ? ' *(DNF)*' : ''}${ev.teams ? ` · Team ${ev.teams[p.id]}` : ''}`);
+  const lines = order.map(({ p, rank }) => `${rank ? medal(rank) : '❌'} ${p.name} — **+${racePoints(r, p.id, pts)}**` +
+    `${r.dnf?.includes(p.id) ? ' *(DNF)*' : ''}${r.bonus?.[p.id] ? ' *(disconnect)*' : ''}${ev.teams ? ` · Team ${ev.teams[p.id]}` : ''}`);
   const notes = [];
   if (r.missing?.length) notes.push(`Not in the race (0 points): ${r.missing.map((id) => ev.lineup.find((p) => p.id === id)?.name).join(', ')}`);
   if (r.unknown?.length) notes.push(`Not linked / not in the lineup (ignored): ${r.unknown.join(', ')}`);

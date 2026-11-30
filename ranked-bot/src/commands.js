@@ -19,6 +19,9 @@ function definitions(cfg) {
       .addIntegerOption((o) => o.setName('race').setDescription('Race number (race that was not recorded: next number)').setRequired(true).setMinValue(1).setMaxValue(30))
       .addUserOption((o) => o.setName('player').setDescription('Which driver').setRequired(true))
       .addIntegerOption((o) => o.setName('place').setDescription('Correct place (0 = not in the race at all, e.g. lost connection)').setRequired(true).setMinValue(0).setMaxValue(cfg.ranked.roomSize)),
+    new SlashCommandBuilder().setName('dcpoints').setDescription(`Disconnect: give a player last-place points +${cfg.ranked.dcBonus ?? 2} for a race`)
+      .addUserOption((o) => o.setName('player').setDescription('Driver who disconnected').setRequired(true))
+      .addIntegerOption((o) => o.setName('race').setDescription('Race number').setRequired(true).setMinValue(1).setMaxValue(30)),
     new SlashCommandBuilder().setName('mmr').setDescription('MMR and stats of a player')
       .addUserOption((o) => o.setName('player').setDescription('Player (empty = you)')),
     new SlashCommandBuilder().setName('leaderboard').setDescription('Ranked leaderboard'),
@@ -39,12 +42,17 @@ function definitions(cfg) {
       .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('submit').setDescription('Admin: rate the table now (no correction window, with the races so far)')
       .setDefaultMemberPermissions(ADMIN),
+    new SlashCommandBuilder().setName('reseteverything').setDescription('Admin: delete ALL ranked data (MMR, stats, events) – asks for confirmation')
+      .addBooleanOption((o) => o.setName('links').setDescription('Also remove all launcher links (everyone has to /link again)'))
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder().setName('syncroles').setDescription('Admin: give every ranked player the role of their current rank')
+      .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('closechannel').setDescription('Admin: delete the channel of a finished lobby right away')
       .setDefaultMemberPermissions(ADMIN),
   ].map((c) => c.setDMPermission(false).toJSON());
 }
 
-function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby }) {
+function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything }) {
   const name = (i) => i.member?.displayName ?? i.user.globalName ?? i.user.username;
   const eph = (i, content) => i.reply({ content, ephemeral: true });
   const lobbyEvent = (i) => {
@@ -112,6 +120,30 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
         by: i.user.id, isAdmin: isAdmin(i.member), raceNo: i.options.getInteger('race'),
         target: i.options.getUser('player').id, place: i.options.getInteger('place') }));
       return r.ok ? eph(i, '✏️ Changed – the new table is in the channel.') : eph(i, r.msg);
+    },
+    async dcpoints(i) {
+      const ev = lobbyEvent(i);
+      if (!ev) return eph(i, 'Only inside a running ranked lobby.');
+      const r = await events.serial(() => events.dcPoints(store.eventByChannel(i.channelId), {
+        by: i.user.id, isAdmin: isAdmin(i.member), raceNo: i.options.getInteger('race'), target: i.options.getUser('player').id }));
+      return r.ok ? eph(i, '🔌 Done – the new table is in the channel.') : eph(i, r.msg);
+    },
+    async reseteverything(i) {
+      if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
+      const active = store.activeEvents();
+      if (active.length) return eph(i, `There are running lobbies (${active.map((e) => e.num).join(', ')}) – close them first with \`/forceclose\`.`);
+      const links = !!i.options.getBoolean('links');
+      return i.reply({ ephemeral: true, content: `⚠️ **This deletes ALL ranked data**: every player's MMR, rank, stats, race history and finished events` +
+        `${links ? ', **and all launcher links** (everyone has to `/link` again)' : ' (launcher links are kept)'}.\nA backup of the database is made first. Are you sure?`,
+        components: [{ type: 1, components: [
+          { type: 2, style: 4, label: 'Yes, reset everything', custom_id: `reset:${i.user.id}:${links ? 1 : 0}:${Date.now()}` },
+          { type: 2, style: 2, label: 'Cancel', custom_id: `reset:${i.user.id}:cancel` }] }] });
+    },
+    async syncroles(i) {
+      if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
+      await i.deferReply({ ephemeral: true });
+      const r = await roles.syncAll();
+      return i.editReply(r.error ? `⚠️ ${r.error}` : `🎖️ Roles updated for ${r.done} player(s)${r.failed ? `, ${r.failed} failed (not on the server?)` : ''}.`);
     },
     async mmr(i) {
       const u = i.options.getUser('player') ?? i.user;

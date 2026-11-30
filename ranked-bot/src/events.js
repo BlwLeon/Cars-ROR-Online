@@ -8,7 +8,7 @@
 //
 // io: { createLobby(num, lineup) -> channelId, send(ch, payload) -> messageId, edit(ch, msgId, payload),
 //       lock(ch), remove(ch), results(payload), refreshLeaderboard() }
-const { ranksFromRace, setRank, finalPlacement, standings } = require('./scoring');
+const { ranksFromRace, setRank, finalPlacement, standings, pointsFor } = require('./scoring');
 const { computeMmr } = require('./mmr');
 const R = require('./render');
 const T = require('./tracks');
@@ -86,7 +86,7 @@ class EventManager {
     if (pool.length && (this.rc.trackPackages ?? 4) > 1) {
       // second vote: track packages (strategy depends on the format, so it comes after it)
       ev.packages = T.makePackages(pool, this.total(ev), this.rc.trackPackages ?? 4,
-        { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+        { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
       ev.pkgVotes = {};
       ev.status = 'trackvote';
       ev.trackDeadline = this.now() + this.rc.voteSeconds * 1000;
@@ -95,7 +95,7 @@ class EventManager {
       this.save(ev);
       return;
     }
-    if (pool.length) ev.plan = T.makePlan(pool, this.total(ev), { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+    if (pool.length) ev.plan = T.makePlan(pool, this.total(ev), { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
     await this.startHosting(ev);
   }
 
@@ -236,11 +236,33 @@ class EventManager {
     return { ok: true };
   }
 
+  /** /dcpoints: Spieler war im Rennen durch Verbindungsabbruch Letzter -> Punkte des letzten Platzes + dcBonus. */
+  async dcPoints(ev, { by, isAdmin, raceNo, target }) {
+    if (!['running', 'confirm', 'hosting'].includes(ev.status)) return { ok: false, msg: 'This event can no longer be edited.' };
+    if (!isAdmin && !ev.lineup.some((p) => p.id === by)) return { ok: false, msg: 'Only players of this lobby or admins.' };
+    if (!ev.lineup.some((p) => p.id === target)) return { ok: false, msg: 'This player is not in the lobby.' };
+    if (raceNo < 1 || raceNo > ev.races.length) return { ok: false, msg: `Race 1–${ev.races.length}.` };
+    const race = ev.races[raceNo - 1];
+    const rank = race.ranks[target] ?? 0;
+    const lastRank = Math.max(0, ...Object.values(race.ranks));
+    if (rank !== 0 && rank !== lastRank) return { ok: false, msg: `In race ${raceNo} this player was ${rank}. – only the last place (or a player missing from the race) gets disconnect points.` };
+    if (race.bonus?.[target]) return { ok: false, msg: 'Disconnect points were already given for this race.' };
+    const pts = this.rc.points;
+    const want = pointsFor(ev.lineup.length, pts) + (this.rc.dcBonus ?? 2);
+    (race.bonus ||= {})[target] = want - pointsFor(rank, pts);
+    (ev.edits ||= []).push({ by, raceNo, target, dc: race.bonus[target], at: this.now() });
+    const name = ev.lineup.find((p) => p.id === target).name;
+    await this.io.send(ev.channelId, { content: `🔌 ${R.mention(by)}: **${name}** gets disconnect points in race ${raceNo} → **${want}** points.`, allowedMentions: { users: [] } });
+    if (ev.status === 'confirm') ev.confirmDeadline = Math.max(ev.confirmDeadline, this.now() + 2 * 60000);
+    await this.afterRaceChange(ev, raceNo - 1);
+    return { ok: true };
+  }
+
   async setRaceCount(ev, n) {
     if (!['voting', 'trackvote', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'This event has already ended.' };
     if (n < Math.max(1, ev.races.length)) return { ok: false, msg: `${ev.races.length} races have already been driven.` };
     ev.numRaces = n;
-    const opts = { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 };
+    const opts = { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 };
     const pool = this.rc.trackPool || [];
     if (ev.status === 'trackvote') {
       // vote running: re-roll the packages (reset votes – the packages are different now)
@@ -254,7 +276,11 @@ class EventManager {
     }
     if (ev.plan) {           // adjust plan: shorten or extend (missing races drawn with the same rules)
       if (ev.plan.length > n) ev.plan = ev.plan.slice(0, n);
-      else if (pool.length) ev.plan = ev.plan.concat(T.makePlan(pool, n - ev.plan.length, opts, this.rng));
+      else if (pool.length) {   // neue Rennen möglichst ohne schon geplante Varianten
+        const k = (e) => `${e.track}:${e.variant ?? ''}`, used = new Set(ev.plan.map(k));
+        const rest = pool.filter((p) => !used.has(k(p)));
+        ev.plan = ev.plan.concat(T.makePlan(rest.length >= n - ev.plan.length ? rest : pool, n - ev.plan.length, opts, this.rng));
+      }
       if (['hosting', 'running'].includes(ev.status) && ev.races.length < n) {
         await this.io.send(ev.channelId, { content: '🗺️ **New track plan**\n' + ev.plan.map((e, i) =>
           `${i < ev.races.length ? '~~' : ''}\`${String(i + 1).padStart(2)}\` ${T.label(e)}${i < ev.races.length ? '~~' : ''}`).join('\n') });
@@ -291,6 +317,7 @@ class EventManager {
     this.bg('results', () => this.io.results(fin));
     this.bg('lock', () => this.io.lock(ev.channelId));
     this.bg('leaderboard', () => this.io.refreshLeaderboard());
+    this.bg('roles', () => this.io.syncRoles?.(ev.lineup.map((p) => p.id)));
   }
 
   async cancel(ev, why = '', deleteAfterMin = null) {

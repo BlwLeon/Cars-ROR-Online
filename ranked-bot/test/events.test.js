@@ -137,3 +137,36 @@ test('/editraceamount: Pakete und Plan passen sich an', async () => {
   assert.ok((await em.setRaceCount(store.eventByRc(ev.rc), 2)).ok);
   assert.strictEqual(store.eventByRc(ev.rc).plan.length, 2);
 });
+
+test('/dcpoints: Letzter bekommt Punkte des letzten Platzes + 2, nur einmal, nur der Letzte', async () => {
+  const { store, em, players } = setup();
+  const ev = await em.create(players);
+  for (const id of ['a', 'b', 'c', 'd']) await em.vote(ev.id, id, 'FFA');
+  for (const id of ['a', 'b', 'c', 'd']) await em.votePackage(ev.id, id, 0);
+  let e = store.eventByRc(ev.rc);
+  await em.onRoom({ rc: ev.rc, code: '1234' });
+  await em.onRace({ rc: ev.rc, race: race('r1', ['a', 'b', 'c', 'd'], e.plan[0]) });
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual((await em.dcPoints(e, { by: 'a', raceNo: 1, target: 'c' })).ok, false);      // 3. ist nicht Letzter
+  assert.ok((await em.dcPoints(e, { by: 'a', raceNo: 1, target: 'd' })).ok);
+  e = store.eventByRc(ev.rc);
+  const { standings } = require('../src/scoring');
+  const pts = cfg.ranked.points;
+  assert.strictEqual(standings(e, pts).rows.find((r) => r.id === 'd').total, pts[3] + 2);
+  assert.strictEqual((await em.dcPoints(e, { by: 'a', raceNo: 1, target: 'd' })).ok, false);      // nicht doppelt
+});
+
+test('/reseteverything: Store leert alles außer Verknüpfungen, Backup wird angelegt', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rb-'));
+  const store = new Store(path.join(dir, 'ranked.db'));
+  store.ensurePlayer('a', 'A', 1000); store.q('INSERT INTO links VALUES (?,?,?,?)').run('AA', 'a', 'A', 0);
+  store.createEvent({ rc: 'X', num: 1, status: 'done', lineup: [], races: [] });
+  const r = store.resetAll(dir, { links: false });
+  assert.deepStrictEqual(r.ids, ['a']);
+  assert.ok(fs.existsSync(r.backup));
+  assert.strictEqual(store.player('a'), null);
+  assert.strictEqual(store.macsOf('a').length, 1);
+  store.resetAll(dir, { links: true });
+  assert.strictEqual(store.macsOf('a').length, 0);
+});

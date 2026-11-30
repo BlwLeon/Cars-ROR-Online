@@ -23,11 +23,13 @@ function ranksFromRace(race, byMac, lineupIds) {
 }
 
 const pointsFor = (rank, points) => (rank > 0 ? points[rank - 1] ?? 0 : 0);
+/** Punkte eines Spielers in einem Rennen inkl. Ausgleich (/dcpoints: race.bonus[id]) */
+const racePoints = (race, id, points) => pointsFor(race.ranks[id] ?? 0, points) + (race.bonus?.[id] || 0);
 
 /** Tabelle: Summen je Spieler (und je Team bei 2v2), sortiert. */
 function standings(ev, points) {
   const rows = ev.lineup.map((p) => {
-    const pts = ev.races.map((r) => pointsFor(r.ranks[p.id] ?? 0, points));
+    const pts = ev.races.map((r) => racePoints(r, p.id, points));
     return { id: p.id, name: p.name, team: ev.teams ? ev.teams[p.id] : null, pts, total: pts.reduce((a, b) => a + b, 0) };
   });
   rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
@@ -59,6 +61,7 @@ function setRank(race, id, place) {
     }
   }
   race.ranks[id] = place;
+  if (race.bonus) delete race.bonus[id];       // Platz von Hand korrigiert -> DC-Ausgleich gilt nicht mehr
   // Lücken schließen (z. B. nach DNF-Setzen): Plätze der Angekommenen wieder 1..n
   const fin = Object.entries(race.ranks).filter(([, r]) => r > 0).sort((a, b) => a[1] - b[1]);
   fin.forEach(([k], i) => { race.ranks[k] = i + 1; });
@@ -76,4 +79,4 @@ function finalPlacement(ev, points) {
   return units;
 }
 
-module.exports = { ranksFromRace, pointsFor, standings, setRank, finalPlacement };
+module.exports = { ranksFromRace, pointsFor, racePoints, standings, setRank, finalPlacement };

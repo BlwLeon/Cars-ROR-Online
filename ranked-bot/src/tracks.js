@@ -1,6 +1,7 @@
 // Track packages: after the format vote the bot rolls several random packages (each a complete track plan
 // for the event), the players vote, the host drives the plan.
-// Rules: each track at most `maxRepeat` times, never twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
+// Rules: each track variant at most `maxRepeat` times (default 1 = no duplicates; raised automatically only if the
+// event has more races than the pool has variants), never the same track twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
 
 /** pool: [{ track, variant, name }]  -> [{ track, variant, name, glitch }] mit n Rennen */
 function makePlan(pool, n, opts = {}, rng = Math.random) {
@@ -14,8 +15,9 @@ function makePlan(pool, n, opts = {}, rng = Math.random) {
   return best ? best.plan : [];
 }
 
-function drawPlan(pool, n, { maxRepeat = 2, glitchShare = 0.5 } = {}, rng = Math.random) {
+function drawPlan(pool, n, { maxRepeat = 1, glitchShare = 0.5 } = {}, rng = Math.random) {
   if (!pool.length) return { ok: true, plan: [], bad: 0 };
+  maxRepeat = Math.max(maxRepeat, Math.ceil(n / pool.length));      // mehr Rennen als Varianten: Wiederholung nötig
   let bad = 0;
   const plan = [];
   const count = new Map();

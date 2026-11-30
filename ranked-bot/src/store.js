@@ -156,6 +156,26 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       b: rows.filter((r) => ahead(r.pb, r.db, r.pa, r.da)).length };
   }
 
+  /** /reseteverything: Backup, dann alle Spieler, Events, Rennen und Statistik löschen (Verknüpfungen optional).
+   *  Gibt die betroffenen Discord-IDs zurück (für Rollen) und die Backup-Datei. */
+  resetAll(dir, { links = false } = {}) {
+    const ids = new Set([...this.q('SELECT discord_id FROM players').all().map((r) => r.discord_id),
+      ...this.q('SELECT DISTINCT discord_id FROM links').all().map((r) => r.discord_id)]);
+    const backup = path.join(dir, `ranked-before-reset-${new Date().toISOString().slice(0, 23).replace(/[:T.]/g, '-')}.db`);
+    this.db.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
+    this.db.exec('BEGIN');
+    try {
+      for (const t of ['players', 'mmr_history', 'results', 'races', 'events', 'queue', 'link_codes']) this.db.exec(`DELETE FROM ${t}`);
+      if (links) this.db.exec('DELETE FROM links');
+      this.db.exec("DELETE FROM sqlite_sequence WHERE name='events'");
+      this.db.exec('COMMIT');
+    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    return { ids: [...ids], backup };
+  }
+  allPlayerIds() { return this.q('SELECT discord_id FROM players').all().map((r) => r.discord_id); }
+  linkedIds() { return this.q('SELECT DISTINCT discord_id FROM links').all().map((r) => r.discord_id); }
+  openLobbyChannels() { return this.q('SELECT channel_id FROM events WHERE channel_id IS NOT NULL').all().map((r) => r.channel_id); }
+
   /** JSON für eine spätere Ranglisten-Webseite (wird nach jedem Event geschrieben). */
   exportPublic(file, ranks) {
     if (!file) return;
