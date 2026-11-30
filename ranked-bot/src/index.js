@@ -37,6 +37,15 @@ async function sendTo(chName, payload) {
   return ch ? ch.send(payload) : null;
 }
 
+// Jeder Discord-Aufruf bekommt eine Zeitgrenze: Hängt Discord (Rate-Limit, Störung), geht es trotzdem weiter.
+function limit(ms, label, fn) {
+  return (...a) => {
+    let t;
+    const timeout = new Promise((res) => { t = setTimeout(() => { console.warn(`[discord] ${label} > ${ms / 1000} s – weiter ohne Antwort`); res(null); }, ms); });
+    return Promise.race([Promise.resolve().then(() => fn(...a)), timeout]).finally(() => clearTimeout(t));
+  };
+}
+
 const io = {
   async createLobby(num, lineup) {
     const me = client.user.id;
@@ -60,11 +69,17 @@ const io = {
     if (m) await m.edit(payload).catch(console.error);
   },
   async lock(chId) {
+    // EIN Aufruf für alle Spieler (früher je Spieler einer -> Discord-Rate-Limit, Minuten Wartezeit)
     const ch = await client.channels.fetch(chId).catch(() => null);
     if (!ch) return;
-    for (const ow of ch.permissionOverwrites.cache.values()) {
-      if (ow.type === 1 && ow.id !== client.user.id) await ch.permissionOverwrites.edit(ow.id, { SendMessages: false }).catch(() => {});
-    }
+    const list = ch.permissionOverwrites.cache.map((ow) => {
+      const o = { id: ow.id, type: ow.type, allow: ow.allow.bitfield, deny: ow.deny.bitfield };
+      if (ow.type === 1 && ow.id !== client.user.id) {
+        o.allow &= ~PermissionFlagsBits.SendMessages; o.deny |= PermissionFlagsBits.SendMessages;
+      }
+      return o;
+    });
+    await ch.permissionOverwrites.set(list, 'Ranked-Event beendet');
   },
   async remove(chId) { const ch = await client.channels.fetch(chId).catch(() => null); if (ch) await ch.delete('Ranked event finished'); },
   async results(payload) { await sendTo(cfg.channels.results, payload).catch(console.error); },
@@ -87,6 +102,9 @@ const io = {
   },
 };
 
+for (const [k, ms] of Object.entries({ send: 15000, edit: 15000, lock: 20000, remove: 20000, results: 15000, refreshLeaderboard: 20000, notifyLinked: 10000 })) {
+  io[k] = limit(ms, k, io[k]);
+}
 const events = new EventManager({ store, io, cfg });
 
 // queue: once there are enough players, the first N go into a new lobby (/forcestart: right away from 2 players)
@@ -111,8 +129,11 @@ client.once(Events.ClientReady, async () => {
   console.log(`Logged in as ${client.user.tag} on "${guild.name}"`);
   await new REST({ version: '10' }).setToken(TOKEN).put(Routes.applicationGuildCommands(cfg.clientId, cfg.guildId), { body: definitions(cfg) });
   new LobbyLink({ url: cfg.lobbyUrl, secret: SECRET, store, events }).start();
+  let ticking = false;
   setInterval(async () => {
-    await events.serial(() => events.tick());
+    if (ticking) return;                    // vorheriger Takt hängt noch -> nicht stapeln
+    ticking = true;
+    try { await events.serial(() => events.tick()); } finally { ticking = false; }
     const gone = store.queueExpire(Date.now() - cfg.ranked.queueTimeoutMinutes * 60000);
     if (gone.length) await sendTo(cfg.channels.queue, { content: `⌛ Removed from the queue after ${cfg.ranked.queueTimeoutMinutes} minutes: ${gone.map((id) => `<@${id}>`).join(' ')}`,
       allowedMentions: { users: [] } }).catch(() => {});

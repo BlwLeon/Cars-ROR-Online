@@ -21,6 +21,9 @@ class EventManager {
     this.busy = Promise.resolve();          // process events one after another
   }
   serial(fn) { const p = this.busy.then(fn, fn); this.busy = p.catch((e) => console.error('[event]', e)); return p; }
+  /** Langsame Discord-Aufräumarbeiten (Kanal sperren, Rangliste) NICHT in der Warteschlange abwarten –
+   *  sonst blockiert ein Discord-Rate-Limit alle anderen Befehle (/submit hing, danach /forcestart usw.). */
+  bg(label, fn) { Promise.resolve().then(fn).catch((e) => console.error(`[${label}]`, e?.message ?? e)); }
   save(ev) { this.store.saveEvent(ev); }
   get rc() { return this.cfg.ranked; }
   /** default race count for new lobbies (/editraceamount, otherwise config.json) */
@@ -285,9 +288,9 @@ class EventManager {
     this.save(ev);
     const fin = { embeds: [R.finalEmbed(ev, this.cfg), R.tableEmbed(ev, this.cfg)] };
     await this.io.send(ev.channelId, { content: `✅ **Rated!** This channel will be deleted <t:${Math.floor(ev.deleteAt / 1000)}:R>.`, ...fin });
-    await this.io.results(fin);
-    await this.io.lock(ev.channelId);
-    await this.io.refreshLeaderboard();
+    this.bg('results', () => this.io.results(fin));
+    this.bg('lock', () => this.io.lock(ev.channelId));
+    this.bg('leaderboard', () => this.io.refreshLeaderboard());
   }
 
   async cancel(ev, why = '', deleteAfterMin = null) {
@@ -298,7 +301,7 @@ class EventManager {
     this.save(ev);
     await this.io.send(ev.channelId, { content: `🛑 **Event cancelled**${why ? ` (${why})` : ''} – nothing is rated. ` +
       `This channel will be deleted <t:${Math.floor(ev.deleteAt / 1000)}:R>.` });
-    await this.io.lock(ev.channelId);
+    this.bg('lock', () => this.io.lock(ev.channelId));
   }
 
   /** Call regularly (vote/correction deadlines, channel cleanup). */
@@ -312,8 +315,9 @@ class EventManager {
     for (const row of this.store.q("SELECT data FROM events WHERE status IN ('done','cancelled') AND channel_id IS NOT NULL").all()) {
       const ev = JSON.parse(row.data);
       if (ev.deleteAt != null && t >= ev.deleteAt) {
-        await this.io.remove(ev.channelId).catch(() => {});
-        ev.channelId = null; this.save(ev);
+        const ch = ev.channelId;
+        ev.channelId = null; this.save(ev);                 // sofort austragen, Löschen läuft im Hintergrund
+        this.bg('remove', () => this.io.remove(ch));
       }
     }
   }

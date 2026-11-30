@@ -16,8 +16,9 @@ const file = path.join(__dirname, 'data', 'ranked.db');
 const db = new DatabaseSync(file);
 const active = db.prepare("SELECT COUNT(*) AS n FROM events WHERE status NOT IN ('done','cancelled')").get().n;
 const open = db.prepare("SELECT COUNT(*) AS n FROM events WHERE channel_id IS NOT NULL").get().n;
-if (active || open) {
+if ((active || open) && !process.argv.includes('--force')) {
   console.error(`Abbruch: ${active} laufende Lobby(s), ${open} Lobby-Kanal/Kanäle noch nicht gelöscht – erst /forceclose bzw. /closechannel.`);
+  console.error('Notfalls: node reset-mmr.js --yes --force  (übrig gebliebene lobby-Kanäle dann in Discord von Hand löschen)');
   process.exit(1);
 }
 const backup = path.join(__dirname, 'data', `ranked-before-reset-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.db`);
