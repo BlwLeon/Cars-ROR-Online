@@ -1,11 +1,10 @@
-// Streckenpakete: Nach der Format-Abstimmung erzeugt der Bot mehrere zufällige Pakete (je ein kompletter
-// Streckenplan für das Event), die Spieler stimmen ab, der Host fährt den Plan ab.
-// Regeln für ausgewogene Pakete: jede Strecke höchstens `maxRepeat` mal, nie zweimal direkt hintereinander,
-// Glitch/No-Glitch möglichst im Verhältnis `glitchShare`.
+// Track packages: after the format vote the bot rolls several random packages (each a complete track plan
+// for the event), the players vote, the host drives the plan.
+// Rules: each track at most `maxRepeat` times, never twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
 
 /** pool: [{ track, variant, name }]  -> [{ track, variant, name, glitch }] mit n Rennen */
 function makePlan(pool, n, opts = {}, rng = Math.random) {
-  // zufälliger Aufbau kann sich festfahren (nur noch erlaubte Strecke = die letzte) -> mehrmals versuchen
+  // a random build can get stuck (only allowed track = the previous one) -> retry
   let best = null;
   for (let t = 0; t < 60; t++) {
     const p = drawPlan(pool, n, opts, rng);
@@ -29,7 +28,7 @@ function drawPlan(pool, n, { maxRepeat = 2, glitchShare = 0.5 } = {}, rng = Math
     count.set(key(p), (count.get(key(p)) || 0) + 1);
     plan.push({ track: p.track, variant: p.variant ?? null, name: p.name });
   }
-  // Kategorie: genau round(n * glitchShare) Glitch-Rennen, zufällig verteilt
+  // category: exactly round(n * glitchShare) glitch races, randomly placed
   const g = Math.round(n * glitchShare);
   const idx = plan.map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }

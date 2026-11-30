@@ -1,5 +1,7 @@
 # RORM Ranked-Bot
 
+> Der Bot selbst spricht Englisch (alle Discord-Nachrichten und Befehle); diese Anleitung für Admins ist auf Deutsch.
+
 Discord-Bot für den Ranked-Modus von Race-O-Rama Online – nach dem Vorbild der Mario-Kart-Wii-Lounge.
 Zusammengeführt aus den beiden Community-Entwürfen (Queue-Bot `rorm-bot` und Table-Bot `rorm-tablebot`).
 
@@ -28,7 +30,7 @@ Zusammengeführt aus den beiden Community-Entwürfen (Queue-Bot `rorm-bot` und T
 7. **Rennen:** nach jedem Rennen schickt der Server des Hosts das Ergebnis (über den Lobby-Worker) an den Bot.
    Der Bot postet Platzierungen + Punkte und die Gesamttabelle. Gewertet werden nur verknüpfte Spieler der Lobby.
 8. **Nach 8 Rennen:** 5 Minuten Korrekturfrist (`/edittable`), dann Wertung: Endplatzierung, MMR, Ergebnis in
-   `#ranked-ergebnisse`, Rangliste in `#rangliste` wird aktualisiert. Der Lobby-Kanal wird nach 60 Minuten gelöscht.
+   `#ranked-results`, Rangliste in `#leaderboard` wird aktualisiert. Der Lobby-Kanal wird nach 60 Minuten gelöscht.
 
 Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Code neu starten, die Tabelle bleibt.
 
@@ -39,18 +41,18 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/link` | überall | alle – Code für den Launcher |
 | `/c` · `/ch` · `/d` | `#queue-join` (`/ch` auch in der Lobby: als Host melden) | verknüpfte Spieler |
 | `/table` | Lobby | alle |
-| `/edittable rennen spieler platz` | Lobby | Spieler der Lobby, Admins |
-| `/mmr [spieler]` · `/leaderboard` · `/h2h a b` · `/track strecke` | überall | alle |
+| `/edittable race player place` | Lobby | Spieler der Lobby, Admins |
+| `/mmr [player]` · `/leaderboard` · `/h2h a b` · `/track track` | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
 | `/closechannel` | beendete Lobby: Kanal sofort löschen statt nach 60 Minuten | Admins |
 | `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |
-| `/editraceamount anzahl` | in einer Lobby: Rennanzahl nur dieser Lobby · sonst: Standard für neue Lobbys | Admins |
+| `/editraceamount amount` | in einer Lobby: Rennanzahl nur dieser Lobby · sonst: Standard für neue Lobbys | Admins |
 
-**`/edittable`:** `platz` 1–4, oder 0 = gar nicht im Rennen. Hatte der Fahrer einen Platz, tauscht er mit dem, der den
+**`/edittable`:** `place` 1–4, oder 0 = gar nicht im Rennen. Hatte der Fahrer einen Platz, tauscht er mit dem, der den
 neuen Platz hatte; war er nicht im Rennen (z. B. Verbindungsabbruch), wird er eingereiht und die anderen rutschen nach hinten.
-Wurde ein Rennen gar nicht erfasst (Server-Absturz), als `rennen` die nächste Nummer angeben – der Bot legt es an,
+Wurde ein Rennen gar nicht erfasst (Server-Absturz), als `race` die nächste Nummer angeben – der Bot legt es an,
 dann die Plätze der Reihe nach setzen. Jede Änderung wird im Kanal protokolliert.
 
 ## Streckenpool
@@ -82,7 +84,7 @@ Abstand     M_ij = 1 + 0,5 · min(1, |Punkte_i − Punkte_j| / größtmöglicher
 * Ein deutlicher Sieg zählt bis zu 50 % mehr als ein knapper.
 * `K = 64` in den ersten 5 Events (schnelles Einpendeln), danach `K = 32`. Start-MMR 1500.
 * 2v2: Team-Rating = Mittel der beiden Spieler, jedes Mitglied bekommt die Teamänderung.
-* Ränge (Bronze < 1300 ≤ Silber < 1600 ≤ Gold < 1900 ≤ Platin < 2200 ≤ Diamant) – alles in `config.json`.
+* Ränge (Bronze < 1300 ≤ Silver < 1600 ≤ Gold < 1900 ≤ Platinum < 2200 ≤ Diamond) – alles in `config.json`.
 
 Beispiel: 4 neue Spieler mit 1500, FFA mit 100 / 72 / 50 / 28 Punkten → +40 / +13 / −13 / −40.
 Nach den ersten 5 Events halb so viel (+20 / +6 / −7 / −20). Wer größere Ausschläge will, erhöht `k`/`kNew`.
@@ -95,8 +97,8 @@ Applications kann weiterverwendet werden).
 1. **Bot einladen:** Developer Portal → *OAuth2 → URL Generator*: Scopes `bot` + `applications.commands`;
    Rechte: *Kanäle verwalten, Rollen verwalten, Nachrichten senden, Links einbetten, Nachrichtenverlauf lesen,
    Reaktionen hinzufügen*. (Rollen verwalten braucht er, um in Lobby-Kanälen Schreibrechte zu setzen.)
-2. **Kanäle anlegen:** `#queue-join`, `#ranked-ergebnisse`, `#rangliste` (Namen in `config.json` änderbar).
-   Die Kategorie „Ranked Lobbys“ legt der Bot selbst an.
+2. **Kanäle anlegen:** `#queue-join`, `#ranked-results`, `#leaderboard` (Namen in `config.json` änderbar).
+   Die Kategorie „Ranked Lobbies“ legt der Bot selbst an.
 3. **Geheimnis für den Lobby-Worker** (einmalig, auf dem PC mit wrangler):
    ```
    cd lobby-worker

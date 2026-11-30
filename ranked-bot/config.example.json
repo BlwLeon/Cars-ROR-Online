@@ -1,12 +1,12 @@
 {
-  "clientId": "DEINE_APPLICATION_ID",
-  "guildId": "DEINE_SERVER_ID",
+  "clientId": "YOUR_APPLICATION_ID",
+  "guildId": "YOUR_SERVER_ID",
   "lobbyUrl": "https://rorm-lobby.jumboschreinerisduenn.workers.dev",
   "channels": {
     "queue": "queue-join",
-    "lobbyCategory": "Ranked Lobbys",
-    "results": "ranked-ergebnisse",
-    "leaderboard": "rangliste"
+    "lobbyCategory": "Ranked Lobbies",
+    "results": "ranked-results",
+    "leaderboard": "leaderboard"
   },
   "adminRoles": [
     "Admin",
@@ -66,7 +66,7 @@
       "min": 0
     },
     {
-      "name": "⬜ Silber",
+      "name": "⬜ Silver",
       "min": 1300
     },
     {
@@ -74,11 +74,11 @@
       "min": 1600
     },
     {
-      "name": "🟦 Platin",
+      "name": "🟦 Platinum",
       "min": 1900
     },
     {
-      "name": "💎 Diamant",
+      "name": "💎 Diamond",
       "min": 2200
     }
   ],

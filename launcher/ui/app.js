@@ -54,6 +54,8 @@ async function refresh() {
   $("#autoNav").checked = ST.auto_nav;
   $("#predict").checked = ST.predict !== false;
   $("#unlockAll").checked = ST.unlock_all;
+  $("#rankedOn").checked = !!ST.ranked;
+  document.body.classList.toggle("noranked", !ST.ranked);
   if (ST.crash != null) toast(t("play_crash", { c: ST.crash >>> 0 }), true);
 }
 
@@ -104,6 +106,27 @@ $("#btnJoinPlay").onclick = () => play("join");
 $("#autoNav").onchange = async () => { await api.set_auto_nav($("#autoNav").checked); toast(t("saved")); };
 $("#predict").onchange = async () => { await api.set_predict($("#predict").checked); toast(t("saved")); };
 $("#unlockAll").onchange = async () => { await api.set_unlock_all($("#unlockAll").checked); toast(t("saved")); };
+// Ranglisten-Funktionen: beim ersten Einschalten Hinweis auf den Community-Discord
+async function setRanked(on) {
+  ST.ranked = await api.set_ranked(on);
+  if (on) ST.ranked_seen = true;
+  $("#rankedOn").checked = ST.ranked;
+  document.body.classList.toggle("noranked", !ST.ranked);
+  toast(t("saved"));
+}
+$("#rankedOn").onchange = () => {
+  const on = $("#rankedOn").checked;
+  if (on && !ST.ranked_seen) {
+    $("#rankedOn").checked = false;
+    $("#rkLink").textContent = ST.ranked_discord;
+    $("#rankedInfo").classList.add("on");
+    return;
+  }
+  setRanked(on);
+};
+$("#rkLink").onclick = (e) => { e.preventDefault(); api.open_url(ST.ranked_discord); };
+$("#rkOk").onclick = () => { $("#rankedInfo").classList.remove("on"); setRanked(true); };
+$("#rkCancel").onclick = () => { $("#rankedInfo").classList.remove("on"); };
 async function loadDriver() {
   const p = await api.profile();
   const used = p.profiles.filter(x => x.used);
@@ -153,7 +176,7 @@ $("#btnManual").onclick = async () => {
   toast(r.online === false ? t("srv_applied_off") : t("srv_applied"), r.online === false); refresh();
 };
 $("#btnHost").onclick = async () => {
-  const r = await api.host($("#hostNameIn").value.trim(), ST.lobby && $("#hostOnline").checked, $("#hostRanked").value.trim());
+  const r = await api.host($("#hostNameIn").value.trim(), ST.lobby && $("#hostOnline").checked, ST.ranked ? $("#hostRanked").value.trim() : "");
   if (r.tailscale_ip) $("#hostInfo").innerHTML = t("host_running_ts", { ip: esc(r.tailscale_ip) });
   else $("#hostInfo").textContent = t("host_running_nots");
   if (r.addrs && r.addrs.length) $("#hostInfo").innerHTML += "<br>" + t("host_addrs", { list: r.addrs.map(x => "<b>" + esc(x.ip) + "</b>" + (x.name ? " (" + esc(x.name) + ")" : "")).join(", ") });
@@ -457,7 +480,7 @@ else window.addEventListener("pywebviewready", bootOnce);
 // Vorschau im Browser (ohne Python): Beispieldaten
 const MOCK = (() => {
   const P = { state: { version: "1.0.0-beta1", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
-    lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true,
+    lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, ranked: location.hash.includes("ranked"), ranked_seen: false, ranked_discord: "https://discord.gg/nRWZTUdSYg", intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true,
     lobby: true, lobby_host: location.hash.includes("host") ? { code: "4821", public: true, status: "online" } : null } };
   const keys = ["A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"];
   const kb = { A: 88, B: 90, X: 83, Y: 65, L: 81, R: 87, Start: 0x01000004, Select: 0x01000003, Up: 0x01000013, Down: 0x01000015, Left: 0x01000012, Right: 0x01000014, HK_FullscreenToggle: 0x0100003A, HK_SwapScreens: 0x01000001 };
@@ -488,7 +511,7 @@ const MOCK = (() => {
     host_console: async o => ({ text: o ? "" : "[13:02:11] Cars Race-O-Rama Online Server lauscht auf UDP-Port 27015  (Strg+C beendet)\n[13:02:12] Lobby: Raum online - Code 4821 (öffentlich gelistet)\n[13:02:40] Neuer Spieler TestB (#2)\n[13:02:42] TestB (#2) tritt Raum 1 bei (aid 1)\n", offset: 300, running: true }),
     host_console_window: async () => true,
     link_discord: async c => (c.length >= 4 ? { ok: true, user: "marlo" } : { ok: false, msg: "Code?" }),
-    pad_list: async () => ({ pads: [{ id: 0, name: "Xbox Wireless Controller" }], pad_ok: true, pad_error: "" }), set_unlock_all: async v => v, set_intro_seen: async () => true,
+    pad_list: async () => ({ pads: [{ id: 0, name: "Xbox Wireless Controller" }], pad_ok: true, pad_error: "" }), set_unlock_all: async v => v, set_ranked: async v => v, open_url: async () => true, set_intro_seen: async () => true,
   };
 })();
 if (location.hash.includes("mock")) setTimeout(bootOnce, 50);   // Vorschau im Browser: index.html#mock

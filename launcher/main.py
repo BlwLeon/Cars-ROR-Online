@@ -44,6 +44,8 @@ from core import paths, settings, rom, melon, servers, save, history, pad, i18n,
 from core.i18n import T  # noqa: E402
 
 VERSION = "1.0.0-beta6"
+RANKED_DISCORD = "https://discord.gg/nRWZTUdSYg"   # Community-Discord für den Ranglistenmodus (permanenter Link)
+RANKED_LINKS = {RANKED_DISCORD}
 
 
 class Api:
@@ -108,7 +110,7 @@ class Api:
         if crash is not None:
             with open(os.path.join(paths.USER_DIR, "launcher_log.txt"), "a", encoding="utf-8") as f:
                 f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + f"melonDS beendet mit Code {crash & 0xFFFFFFFF:#x}\n")
-        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "predict": s.get("predict", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "setup_done": s["setup_done"] and rom.is_ready(),
+        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "predict": s.get("predict", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "ranked": s.get("ranked", False), "ranked_seen": s.get("ranked_seen", False), "ranked_discord": RANKED_DISCORD, "setup_done": s["setup_done"] and rom.is_ready(),
                 "server": s["server"], "server_name": s["server_name"] or os.environ.get("COMPUTERNAME", "Mein Server"),
                 "mac": s["mac"], "melon": os.path.exists(paths.MELON_EXE), "playing": melon.running(),
                 "hosting": servers.host_running(), "pad": pad.available(), "pad_error": pad.ERROR, "crash": crash,
@@ -121,6 +123,20 @@ class Api:
         self.s["intro_seen"] = True
         settings.save(self.s)
         return True
+
+    def set_ranked(self, on):
+        self.s["ranked"] = bool(on)
+        if on:
+            self.s["ranked_seen"] = True
+        settings.save(self.s)
+        return self.s["ranked"]
+
+    def open_url(self, url):
+        # nur feste, bekannte Ziele (kein beliebiges Öffnen aus der Oberfläche)
+        if url not in RANKED_LINKS:
+            return False
+        import webbrowser
+        return webbrowser.open(url)
 
     def set_unlock_all(self, on):
         self.s["unlock_all"] = bool(on)

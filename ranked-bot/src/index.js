@@ -1,5 +1,5 @@
-// RORM Ranked-Bot – Einstiegspunkt (discord.js 14, Node >= 22.13)
-// Start: npm start   (liest .env: DISCORD_TOKEN, BOT_SECRET; Einstellungen in config.json)
+// RORM Ranked Bot – entry point (discord.js 14, Node >= 22.13)
+// Start: npm start   (reads .env: DISCORD_TOKEN, BOT_SECRET; settings in config.json)
 const path = require('path');
 const fs = require('fs');
 const { Client, Events, GatewayIntentBits, ChannelType, PermissionFlagsBits, REST, Routes } = require('discord.js');
@@ -11,16 +11,16 @@ const R = require('./render');
 
 const ROOT = path.join(__dirname, '..');
 const cfgFile = path.join(ROOT, 'config.json');
-if (!fs.existsSync(cfgFile)) { console.error('config.json fehlt – config.example.json kopieren und ausfüllen.'); process.exit(1); }
+if (!fs.existsSync(cfgFile)) { console.error('config.json missing – copy config.example.json and fill it in.'); process.exit(1); }
 const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
 const TOKEN = process.env.DISCORD_TOKEN, SECRET = process.env.BOT_SECRET;
-if (!TOKEN || !SECRET) { console.error('.env fehlt oder unvollständig (DISCORD_TOKEN, BOT_SECRET) – siehe .env.example.'); process.exit(1); }
+if (!TOKEN || !SECRET) { console.error('.env missing or incomplete (DISCORD_TOKEN, BOT_SECRET) – see .env.example.'); process.exit(1); }
 
 const store = new Store(path.join(ROOT, 'data', 'ranked.db'));
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 let guild = null;
 
-// ---------------- Kanäle ----------------
+// ---------------- channels ----------------
 const byName = (n, type = ChannelType.GuildText) => guild.channels.cache.find((c) => c.type === type && c.name === n) || null;
 const isQueueChannel = (ch) => !!ch && (ch.id === cfg.channels.queue || ch.name === cfg.channels.queue);
 const adminRoleIds = () => guild.roles.cache.filter((r) => (cfg.adminRoles || []).includes(r.name)).map((r) => r.id);
@@ -66,7 +66,7 @@ const io = {
       if (ow.type === 1 && ow.id !== client.user.id) await ch.permissionOverwrites.edit(ow.id, { SendMessages: false }).catch(() => {});
     }
   },
-  async remove(chId) { const ch = await client.channels.fetch(chId).catch(() => null); if (ch) await ch.delete('Ranked-Event beendet'); },
+  async remove(chId) { const ch = await client.channels.fetch(chId).catch(() => null); if (ch) await ch.delete('Ranked event finished'); },
   async results(payload) { await sendTo(cfg.channels.results, payload).catch(console.error); },
   async refreshLeaderboard() {
     const payload = { embeds: [R.leaderboardEmbed(store.leaderboard(25), cfg)] };
@@ -82,14 +82,14 @@ const io = {
   async userName(id) { const m = await guild.members.fetch(id).catch(() => null); return m?.displayName ?? m?.user?.username ?? ''; },
   async notifyLinked(id, gameName) {
     const u = await client.users.fetch(id).catch(() => null);
-    await u?.send(`✅ Dein Launcher${gameName ? ` (Fahrer **${gameName}**)` : ''} ist jetzt mit deinem Discord-Konto verknüpft. ` +
-      `Du kannst in #${cfg.channels.queue} mit \`/c\` in die Ranked-Queue.`).catch(() => {});
+    await u?.send(`✅ Your launcher${gameName ? ` (driver **${gameName}**)` : ''} is now linked to your Discord account. ` +
+      `Join the ranked queue in #${cfg.channels.queue} with \`/c\`.`).catch(() => {});
   },
 };
 
 const events = new EventManager({ store, io, cfg });
 
-// Queue: sobald genug Spieler da sind, die ersten N in eine neue Lobby (/forcestart: ab 2 Spielern sofort)
+// queue: once there are enough players, the first N go into a new lobby (/forcestart: right away from 2 players)
 async function startLobby(force = false) {
   return events.serial(async () => {
     const q = store.queue();
@@ -97,7 +97,7 @@ async function startLobby(force = false) {
     const lineup = q.slice(0, cfg.ranked.roomSize);
     for (const p of lineup) store.queueRemove(p.discord_id);
     const ev = await events.create(lineup);
-    await sendTo(cfg.channels.queue, { content: `🔔 **Lobby ${ev.num}** ist voll: ${lineup.map((p) => `<@${p.discord_id}>`).join(' ')} → <#${ev.channelId}>`,
+    await sendTo(cfg.channels.queue, { content: `🔔 **Lobby ${ev.num}** is full: ${lineup.map((p) => `<@${p.discord_id}>`).join(' ')} → <#${ev.channelId}>`,
       embeds: [R.queueEmbed(store.queue(), cfg.ranked.roomSize)], allowedMentions: { users: lineup.map((p) => p.discord_id) } });
   });
 }
@@ -108,13 +108,13 @@ const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, que
 client.once(Events.ClientReady, async () => {
   guild = await client.guilds.fetch(cfg.guildId);
   await guild.channels.fetch(); await guild.roles.fetch();
-  console.log(`Eingeloggt als ${client.user.tag} auf „${guild.name}“`);
+  console.log(`Logged in as ${client.user.tag} on "${guild.name}"`);
   await new REST({ version: '10' }).setToken(TOKEN).put(Routes.applicationGuildCommands(cfg.clientId, cfg.guildId), { body: definitions(cfg) });
   new LobbyLink({ url: cfg.lobbyUrl, secret: SECRET, store, events }).start();
   setInterval(async () => {
     await events.serial(() => events.tick());
     const gone = store.queueExpire(Date.now() - cfg.ranked.queueTimeoutMinutes * 60000);
-    if (gone.length) await sendTo(cfg.channels.queue, { content: `⌛ Nach ${cfg.ranked.queueTimeoutMinutes} Minuten aus der Queue genommen: ${gone.map((id) => `<@${id}>`).join(' ')}`,
+    if (gone.length) await sendTo(cfg.channels.queue, { content: `⌛ Removed from the queue after ${cfg.ranked.queueTimeoutMinutes} minutes: ${gone.map((id) => `<@${id}>`).join(' ')}`,
       allowedMentions: { users: [] } }).catch(() => {});
   }, 5000);
 });
@@ -125,16 +125,16 @@ client.on('interactionCreate', async (i) => {
     if (i.isButton() && i.customId.startsWith('pkg:')) {
       const [, id, n] = i.customId.split(':');
       const r = await events.serial(() => events.votePackage(Number(id), i.user.id, Number(n)));
-      return i.reply({ content: r.ok ? `Deine Stimme: **Paket ${Number(n) + 1}**` : r.msg, ephemeral: true });
+      return i.reply({ content: r.ok ? `Your vote: **Package ${Number(n) + 1}**` : r.msg, ephemeral: true });
     }
     if (i.isButton() && i.customId.startsWith('vote:')) {
       const [, id, fmt] = i.customId.split(':');
       const r = await events.serial(() => events.vote(Number(id), i.user.id, fmt));
-      return i.reply({ content: r.ok ? `Deine Stimme: **${fmt}**` : r.msg, ephemeral: true });
+      return i.reply({ content: r.ok ? `Your vote: **${fmt}**` : r.msg, ephemeral: true });
     }
   } catch (e) {
     console.error(e);
-    const msg = { content: 'Beim Ausführen ist ein Fehler aufgetreten.', ephemeral: true };
+    const msg = { content: 'Something went wrong while running this command.', ephemeral: true };
     (i.replied || i.deferred ? i.followUp(msg) : i.reply(msg)).catch(() => {});
   }
 });

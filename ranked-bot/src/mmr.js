@@ -1,21 +1,21 @@
-// MMR (Rating) nach einem Ranked-Event: paarweises Elo wie in der Mario-Kart-Lounge.
+// MMR (rating) after a ranked event: pairwise Elo like in the Mario Kart Lounge.
 //
-// Für jeden Spieler i und jeden Gegner j (FFA: alle anderen, 2v2: Team gegen Team):
-//   Erwartung   E_ij = 1 / (1 + 10^((R_j - R_i) / scale))
-//   Ergebnis    S_ij = 1 (mehr Punkte als j), 0.5 (gleich), 0 (weniger)
-//   Abstand     M_ij = 1 + marginWeight * min(1, |P_i - P_j| / maxDiff)        (deutlicher Sieg zählt etwas mehr)
-//   Änderung    ΔR_i = K_i / (N - 1) * Σ_j M_ij * (S_ij - E_ij)
-// K_i = kNew für die ersten newEvents Events eines Spielers (schnelles Einpendeln), danach k.
-// 2v2: Team-Rating = Mittel der beiden; jedes Mitglied bekommt die Teamänderung mit seinem eigenen K.
-// Gegen stärkere Gegner gewinnt man also mehr und verliert weniger; Summe aller Änderungen ist bei gleichem K 0.
+// For every player i and every opponent j (FFA: everyone else, 2v2: team vs. team):
+//   expected    E_ij = 1 / (1 + 10^((R_j - R_i) / scale))
+//   result      S_ij = 1 (more points than j), 0.5 (equal), 0 (fewer)
+//   margin      M_ij = 1 + marginWeight * min(1, |P_i - P_j| / maxDiff)        (a clear win counts a bit more)
+//   change      dR_i = K_i / (N - 1) * sum_j M_ij * (S_ij - E_ij)
+// K_i = kNew for a player's first newEvents events (fast placement), k afterwards.
+// 2v2: team rating = average of both; each member gets the team change with their own K.
+// Beating stronger opponents gains more and losing to them costs less; with equal K all changes sum to 0.
 
 const DEFAULTS = { start: 1500, k: 32, kNew: 64, newEvents: 5, scale: 400, marginWeight: 0.5, floor: 0 };
 
 const expected = (ri, rj, scale) => 1 / (1 + Math.pow(10, (rj - ri) / scale));
 
 /**
- * units: [{ key, total, ids:[discordId…] }] (aus scoring.finalPlacement)
- * players: { id: { mmr, events } }   cfg: siehe DEFAULTS   maxDiff: größtmöglicher Punkteabstand im Event
+ * units: [{ key, total, ids:[discordId…] }] (from scoring.finalPlacement)
+ * players: { id: { mmr, events } }   cfg: see DEFAULTS   maxDiff: largest possible point gap in the event
  * -> { id: { before, after, delta } }
  */
 function computeMmr(units, players, cfg = {}, maxDiff = 1) {
@@ -42,7 +42,7 @@ function computeMmr(units, players, cfg = {}, maxDiff = 1) {
   return out;
 }
 
-/** Rang-Name für ein MMR (Liste in config.json -> ranks, aufsteigend nach min). */
+/** Rank name for an MMR (list in config.json -> ranks, ascending by min). */
 function rankName(mmr, ranks) {
   let name = ranks?.[0]?.name ?? '';
   for (const r of ranks || []) if (mmr >= r.min) name = r.name;

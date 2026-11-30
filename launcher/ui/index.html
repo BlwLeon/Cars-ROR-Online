@@ -98,7 +98,7 @@
           <div id="hostOnlineOpts" style="display:none;margin-top:10px">
             <label class="chk"><input type="checkbox" id="hostOnline" checked> <span data-i="host_online"></span></label>
             <label class="chk"><input type="checkbox" id="hostPrivate"> <span data-i="host_private"></span></label>
-            <label class="f" style="margin-top:8px"><span data-i="host_ranked"></span><input type="text" id="hostRanked" maxlength="8" placeholder="—" style="text-transform:uppercase;width:160px"></label>
+            <label class="f rk" style="margin-top:8px"><span data-i="host_ranked"></span><input type="text" id="hostRanked" maxlength="8" placeholder="—" style="text-transform:uppercase;width:160px"></label>
           </div>
           <div class="row" style="margin-top:14px">
             <button class="btn primary" id="btnHost"><svg><use href="#i-wave"/></svg><span data-i="host_start"></span></button>
@@ -171,6 +171,7 @@
             <div class="tog"><div><span data-i="gen_auto"></span><small data-i="gen_auto_s"></small></div><label class="sw"><input type="checkbox" id="autoNav"><i></i></label></div>
             <div class="tog"><div><span data-i="gen_pred"></span><small data-i="gen_pred_s"></small></div><label class="sw"><input type="checkbox" id="predict"><i></i></label></div>
             <div class="tog"><div><span data-i="gen_unlock"></span><small data-i="gen_unlock_s"></small></div><label class="sw"><input type="checkbox" id="unlockAll"><i></i></label></div>
+            <div class="tog"><div><span data-i="gen_ranked"></span><small data-i="gen_ranked_s"></small></div><label class="sw"><input type="checkbox" id="rankedOn"><i></i></label></div>
           </div>
           <div class="card">
             <h2 data-i="gen_about"></h2>
@@ -195,7 +196,7 @@
           <div class="msg" id="profErr"></div>
           <p class="muted small" style="margin:12px 0 0;line-height:1.5" data-i="prof_name_hint"></p>
         </div>
-        <div class="card">
+        <div class="card rk">
           <h2 data-i="prof_discord"></h2>
           <div class="muted small" data-i="prof_discord_s"></div>
           <div class="row" style="margin-top:12px">
@@ -273,7 +274,20 @@
       <li><div><b data-i="intro3_t"></b><span data-ih="intro3"></span></div><button class="btn ghost" data-go="server" data-i="intro_go"></button></li>
       <li><div><b data-i="intro4_t"></b><span data-i="intro4"></span></div><button class="btn ghost" data-go="play" data-i="intro_go"></button></li>
     </ol>
+    <p class="muted small" style="margin:0 0 14px;line-height:1.5" data-ih="intro_ranked"></p>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" id="btnIntroOk" data-i="intro_ok"></button></div>
+  </div>
+</div>
+<div class="overlay modal" id="rankedInfo">
+  <div class="card" style="max-width:480px">
+    <h2 data-i="rk_title"></h2>
+    <p style="line-height:1.55;margin:10px 0 6px" data-i="rk_text"></p>
+    <p style="margin:0 0 14px"><a href="#" id="rkLink" class="rklink"></a></p>
+    <p class="muted small" style="line-height:1.5;margin:0 0 16px" data-i="rk_text2"></p>
+    <div class="row" style="justify-content:flex-end;gap:8px">
+      <button class="btn ghost" id="rkCancel" data-i="rk_cancel"></button>
+      <button class="btn primary" id="rkOk" data-i="rk_ok"></button>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>

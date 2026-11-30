@@ -201,3 +201,7 @@ ol.intro li .btn { padding: 7px 14px; font-size: 13px; }
   border-radius: 10px; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; color: #cfd3dc; white-space: pre-wrap; word-break: break-word; }
 
 input.need { outline: 2px solid var(--accent, #ffbf3c); outline-offset: 2px; transition: outline-color .3s; }
+
+/* Ranglisten-Funktionen nur bei eingeschaltetem Schalter (Einstellungen → Allgemein) */
+body.noranked .rk { display: none !important; }
+.rklink { color: var(--accent, #ff8a1f); font-weight: 600; word-break: break-all; }
