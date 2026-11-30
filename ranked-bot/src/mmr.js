@@ -9,7 +9,7 @@
 // 2v2: team rating = average of both; each member gets the team change with their own K.
 // Beating stronger opponents gains more and losing to them costs less; with equal K all changes sum to 0.
 
-const DEFAULTS = { start: 1500, k: 32, kNew: 64, newEvents: 5, scale: 400, marginWeight: 0.5, floor: 0 };
+const DEFAULTS = { start: 1000, k: 32, kNew: 64, newEvents: 5, scale: 400, marginWeight: 0.5, floor: 0 };
 
 const expected = (ri, rj, scale) => 1 / (1 + Math.pow(10, (rj - ri) / scale));
 

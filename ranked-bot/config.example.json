@@ -52,7 +52,7 @@
     ]
   },
   "mmr": {
-    "start": 1500,
+    "start": 1000,
     "k": 32,
     "kNew": 64,
     "newEvents": 5,
@@ -67,19 +67,19 @@
     },
     {
       "name": "⬜ Silver",
-      "min": 1300
+      "min": 900
     },
     {
       "name": "🟨 Gold",
-      "min": 1600
+      "min": 1100
     },
     {
       "name": "🟦 Platinum",
-      "min": 1900
+      "min": 1300
     },
     {
       "name": "💎 Diamond",
-      "min": 2200
+      "min": 1500
     }
   ],
   "export": {

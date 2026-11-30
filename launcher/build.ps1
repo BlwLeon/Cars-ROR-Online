@@ -11,9 +11,24 @@ if (-not $Version) { $Version = (Select-String -Path (Join-Path $here "main.py")
 Set-Location $here
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe $($a -join ' ') fehlgeschlagen ($LASTEXITCODE)" } }
 
-$py = "python"
-Run $py @("-c", "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)")
-if (-not (Test-Path ".venv")) { Run $py @("-m", "venv", ".venv") }
+# passendes Python (3.11+) suchen: zuerst der Python-Starter "py", dann "python"
+$py = $null; $pyArgs = @()
+foreach ($c in @(@("py", "-3.13"), @("py", "-3.12"), @("py", "-3.11"), @("python"))) {
+    $exe = $c[0]; $pre = @($c | Select-Object -Skip 1)
+    if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+    & $exe @pre -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
+    if ($LASTEXITCODE -eq 0) { $py = $exe; $pyArgs = $pre; break }
+}
+if (-not $py) {
+    $found = (& python --version 2>&1) -join " "
+    throw "Python 3.11 oder neuer fehlt (gefunden: $found). Installieren: winget install Python.Python.3.12  (oder python.org), dann neu starten."
+}
+Write-Host "Python: $py $pyArgs ($(& $py @pyArgs --version))"
+if (Test-Path ".venv") {
+    & ".venv\Scripts\python.exe" -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
+    if ($LASTEXITCODE -ne 0) { Write-Host "Alte .venv (Python < 3.11) wird neu angelegt"; Remove-Item -Recurse -Force ".venv" }
+}
+if (-not (Test-Path ".venv")) { Run $py ($pyArgs + @("-m", "venv", ".venv")) }
 $vpy = Join-Path $here ".venv\Scripts\python.exe"
 Run $vpy @("-m", "pip", "install", "--upgrade", "pip", "-q")
 Run $vpy @("-m", "pip", "install", "-q", "pywebview", "pysdl2", "pysdl2-dll")

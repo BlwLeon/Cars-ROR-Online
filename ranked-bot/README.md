@@ -83,11 +83,11 @@ Abstand     M_ij = 1 + 0,5 · min(1, |Punkte_i − Punkte_j| / größtmöglicher
 * Jeder spielt gegen jeden: Platz 1 von 4 „gewinnt“ dreimal, Platz 2 zweimal usw.
 * Gegen Stärkere gewinnt man mehr und verliert weniger; die Summe aller Änderungen ist ~0 (kein Inflationseffekt).
 * Ein deutlicher Sieg zählt bis zu 50 % mehr als ein knapper.
-* `K = 64` in den ersten 5 Events (schnelles Einpendeln), danach `K = 32`. Start-MMR 1500.
+* `K = 64` in den ersten 5 Events (schnelles Einpendeln), danach `K = 32`. Start-MMR 1000.
 * 2v2: Team-Rating = Mittel der beiden Spieler, jedes Mitglied bekommt die Teamänderung.
-* Ränge (Bronze < 1300 ≤ Silver < 1600 ≤ Gold < 1900 ≤ Platinum < 2200 ≤ Diamond) – alles in `config.json`.
+* Ränge (Bronze < 900 ≤ Silver < 1100 ≤ Gold < 1300 ≤ Platinum < 1500 ≤ Diamond; Start 1000 = Silver) – alles in `config.json`.
 
-Beispiel: 4 neue Spieler mit 1500, FFA mit 100 / 72 / 50 / 28 Punkten → +40 / +13 / −13 / −40.
+Beispiel: 4 neue Spieler mit 1000, FFA mit 100 / 72 / 50 / 28 Punkten → +40 / +13 / −13 / −40.
 Nach den ersten 5 Events halb so viel (+20 / +6 / −7 / −20). Wer größere Ausschläge will, erhöht `k`/`kNew`.
 
 ## Einrichten

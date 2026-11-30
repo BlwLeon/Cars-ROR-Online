@@ -64,7 +64,7 @@ test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', as
   assert.strictEqual(e.result[0].id, 'a');
   const sum = e.result.reduce((s, x) => s + x.delta, 0);
   assert.ok(Math.abs(sum) <= 3, 'MMR ~ Nullsumme ' + sum);
-  assert.ok(store.player('a').mmr > 1500 && store.player('d').mmr < 1500);
+  assert.ok(store.player('a').mmr > 1000 && store.player('d').mmr < 1000);
   assert.ok(log.some((l) => l[0] === 'results'));
   adv(61 * 60000); await em.tick();
   assert.ok(log.some((l) => l[0] === 'remove' && l[1] === 'ch1'));
@@ -73,16 +73,16 @@ test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', as
 test('2v2 bei Gleichstand per Zufall, Teams nach MMR, kein Host -> /ch', async () => {
   const { store, em, players } = setup();
   players.forEach((p) => { p.can_host = false; });
-  store.ensurePlayer('a', 'A', 1500); store.q("UPDATE players SET mmr=1800 WHERE discord_id='a'").run();
-  store.ensurePlayer('d', 'D', 1500); store.q("UPDATE players SET mmr=1200 WHERE discord_id='d'").run();
+  store.ensurePlayer('a', 'A', 1000); store.q("UPDATE players SET mmr=1300 WHERE discord_id='a'").run();
+  store.ensurePlayer('d', 'D', 1000); store.q("UPDATE players SET mmr=700 WHERE discord_id='d'").run();
   const ev = await em.create(players);
   for (const [id, v] of [['a', 'FFA'], ['b', '2v2'], ['c', 'FFA'], ['d', '2v2']]) await em.vote(ev.id, id, v);
   let e = store.eventByRc(ev.rc);
   assert.strictEqual(e.format, 'FFA');      // rng 0.3 < 0.5 -> FFA
   const { em: em2, store: s2, players: p2, setR } = setup();
   setR(0.7);
-  s2.ensurePlayer('a', 'A', 1500); s2.q("UPDATE players SET mmr=1800 WHERE discord_id='a'").run();
-  s2.ensurePlayer('d', 'D', 1500); s2.q("UPDATE players SET mmr=1200 WHERE discord_id='d'").run();
+  s2.ensurePlayer('a', 'A', 1000); s2.q("UPDATE players SET mmr=1300 WHERE discord_id='a'").run();
+  s2.ensurePlayer('d', 'D', 1000); s2.q("UPDATE players SET mmr=700 WHERE discord_id='d'").run();
   p2.forEach((p) => { p.can_host = false; });
   const ev2 = await em2.create(p2);
   for (const [id, v] of [['a', 'FFA'], ['b', '2v2'], ['c', 'FFA'], ['d', '2v2']]) await em2.vote(ev2.id, id, v);
