@@ -48,9 +48,9 @@ struct scanexreq { u16 apiid, channelList; u32 scanBuf; u16 scanBufSize, maxChan
 static struct scanexreq scanreq __attribute__((aligned(32)));
 
 // Empfangs-Ring (IRQ -> Thread) und Sende-Warteschlange
-#define RXN 32
+#define RXN 20
 static u8 rxq[RXN][PKT]; static u16 rxlen[RXN]; static volatile u32 rx_w, rx_r;
-#define TXN 10
+#define TXN 6
 static u8 txq[TXN][PKT]; static u16 txqlen[TXN]; static u16 txqet[TXN]; static u8 txqdst[TXN][6];
 static volatile u32 tx_w, tx_r, tx_busy;
 

@@ -17,7 +17,7 @@ import urllib.request
 STUN_SERVERS = [("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302), ("stun1.l.google.com", 19302)]
 PUNCH = b"RORM-PUNCH"          # beide Seiten schicken das, bis die Gegenseite antwortet
 RELAY_PORT = 27016
-MOD_VER = "R15"                # muss zu MOD_VER in server/server.py passen (Lobby zeigt nur gleiche Versionen)
+MOD_VER = "R16"                # muss zu MOD_VER in server/server.py passen (Lobby zeigt nur gleiche Versionen)
 LOBBY_DEFAULT = "https://rorm-lobby.jumboschreinerisduenn.workers.dev"   # Lobby-Worker (lobby-worker/), überschreibbar per lobby_url in user/launcher.json
 MAGIC = 0x2112A442
 if os.environ.get("RORM_STUN"):    # nur für Tests

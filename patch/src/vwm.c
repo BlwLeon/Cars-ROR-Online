@@ -14,9 +14,9 @@ enum {
 #define HDR 10
 #define UNREL_PORTS (1u << 5)   // Port 5 = Lobby-Status, jeden Frame neu -> unzuverlässig, nur neuester zählt
 #define DGRAM_MAX 640
-#define REL_N 48
+#define REL_N 24          // ausgehende zuverlässige Nachrichten (Spiel-Nachrichten sind <= 42 B, selten viele gleichzeitig)
 #define REL_DATA 520
-#define OOO_N 16
+#define OOO_N 8
 
 struct vdbg {
     char magic[8];         // "CRNETVWM"
@@ -35,7 +35,9 @@ struct vdbg {
 __attribute__((section(".dbg2"), used)) struct vdbg g_v = { {'C','R','N','E','T','V','W','M'}, 1 };
 
 struct relmsg { u8 used, type, sacked, pad; u16 seq, len; u32 last; u8 data[REL_DATA]; };
-static struct relmsg relq[REL_N];
+#define REL_OUT 264       // ausgehend: Spiel-Nachrichten (gemessen <= 42 B) und Raumdaten (<= 128 B)
+struct relout { u8 used, type, sacked, pad; u16 seq, len; u32 last; u8 data[REL_OUT]; };
+static struct relout relq[REL_N];
 static struct relmsg ooo[OOO_N];          // zu früh angekommene zuverlässige Nachrichten
 static u16 pu_rx_seq[16][4]; static u8 pu_rx_have[16]; static u16 pu_tx_seq[16];
 static u16 tx_seq = 1, rx_expect = 1;
@@ -47,9 +49,9 @@ static u8 unrel[DGRAM_MAX - HDR]; static u32 unrel_len;   // ausstehende unzuver
 static void flush(int force);
 
 static int rel_send(u8 type, const u8 *data, u32 len) {
-    if (len > REL_DATA) return 0;
+    if (len > REL_OUT) { g_v.relq_full++; return 0; }
     for (int i = 0; i < REL_N; i++) if (!relq[i].used) {
-        struct relmsg *m = &relq[i];
+        struct relout *m = &relq[i];
         m->used = 1; m->type = type; m->sacked = 0; m->seq = tx_seq++; m->len = (u16)len; m->last = 0;
         mcpy(m->data, data, len);
         return 1;
@@ -102,9 +104,9 @@ static void flush(int force) {
     unrel_len = 0;
     // zuverlässige: in Sequenz-Reihenfolge, neu oder nach Ablauf der Wartezeit (abhängig vom Ping) unbestätigt
     for (;;) {
-        struct relmsg *best = 0;
+        struct relout *best = 0;
         for (int i = 0; i < REL_N; i++) {
-            struct relmsg *m = &relq[i];
+            struct relout *m = &relq[i];
             if (!m->used || m->sacked) continue;
             if (m->last && now - m->last < rto) continue;
             if (!best || (s16)(m->seq - best->seq) < 0) best = m;
@@ -180,21 +182,23 @@ static u16 join_room;
 
 // Port-Empfang (Server -> Spiel)
 #define PR_N 24          // Port-Nachrichten für das Spiel; die letzten 8 Plätze nur für zuverlässige
-struct portrx { u8 port, aid; u16 len; u8 data[520]; };
+#define PR_DATA 160      // größte gemessene Spiel-Nachricht: 36 B (Lobby), Rennen <= 22 B
+struct portrx { u8 port, aid; u16 len; u8 data[PR_DATA]; };
 static struct portrx prx[PR_N]; static u32 prx_w, prx_r;
 
 // Data Sharing
 // Symmetrischer, verzögerter Lockstep: In Schritt N sehen ALLE Konsolen die Blöcke aller Spieler
 // aus Schritt N - D (auch den eigenen). D = höchster Ping in der Runde + 3 Frames.
-#define DSH 128           // Verlauf in Schritten (Potenz von 2). Muss > 2*D_MAX sein: Mitspieler können bis zu D
-                          // Schritte voraus sein und ich brauche Daten von vor D Schritten (64 war bei D=40 zu klein:
-                          // Blöcke wurden überschrieben, bevor sie gebraucht wurden -> fast nur noch Warten).
+#define DSH 64            // Verlauf in Schritten (Potenz von 2). Muss > 2*(DS_DMAX+4) sein: Mitspieler können bis zu
+                          // D(+4) Schritte voraus sein und ich brauche Daten von vor D Schritten (64 war bei D=40 zu
+                          // klein; seit DS_DMAX 24 reicht 64 und spart 6 KB Heap – der fehlte dem Spiel auf Autovia zu viert).
 #define DS_DMAX 24        // höchste Verzögerung (24 Schritte = 0,8 s bei 30 fps)
 #define DS_REDUN 4
 #define DS_REPAIR 8   // Nachlieferung: bis zu 8 ältere Blöcke, die der langsamste Mitspieler noch braucht        // Blöcke pro Paket (Redundanz gegen Paketverlust)
+#define DS_BLK 24         // Platz je Block; das Spiel nutzt 20 B (StartDataSharing dataLength 20)
 static u8 ds_active; static u16 ds_len, ds_bm, ds_seq, ds_D;
-static u8 ds_hist[4][DSH][40]; static u16 ds_hseq[4][DSH]; static u8 ds_hok[4][DSH];
-static u8 ds_last[4][40]; static u8 ds_have;      // neuester Block je Spieler (für übersprungene Spieler)
+static u8 ds_hist[4][DSH][DS_BLK]; static u16 ds_hseq[4][DSH]; static u8 ds_hok[4][DSH];
+static u8 ds_last[4][DS_BLK]; static u8 ds_have;      // neuester Block je Spieler (für übersprungene Spieler)
 static u16 ds_peer_seq[4]; static u8 ds_peer_rtt[4]; static s16 ds_off[4]; static u8 ds_skip[4]; static u32 ds_waitcnt;
 static u32 ds_hold, ds_calm, ds_last_step, ds_run; static u16 ds_miss, ds_win;   // Host nach Start-Nachricht kurz anhalten (Laufzeit zum Client ausgleichen)
 static void ds_store(u32 aid, u16 s, const u8 *blk) {
@@ -202,7 +206,7 @@ static void ds_store(u32 aid, u16 s, const u8 *blk) {
 }
 // Vorpuffer: Blöcke des NÄCHSTEN Rennens, die ankommen, bevor diese Konsole StartDataSharing aufgerufen hat
 #define PREH 48   // wartende Konsole sendet höchstens Schritt D (<= 40) + Redundanz
-static u8 ds_pre[4][PREH][40]; static u16 ds_pre_seq[4][PREH]; static u8 ds_pre_ok[4][PREH]; static u8 ds_pre_rtt[4];
+static u8 ds_pre[4][PREH][DS_BLK]; static u16 ds_pre_seq[4][PREH]; static u8 ds_pre_ok[4][PREH]; static u8 ds_pre_rtt[4];
 static void ds_pre_clear(void) { mset(ds_pre_ok, 0, sizeof ds_pre_ok); }
 static const u8 *ds_get(u32 aid, u16 s) {
     u32 i = s & (DSH - 1); return (ds_hok[aid][i] && ds_hseq[aid][i] == s) ? ds_hist[aid][i] : 0;
@@ -446,7 +450,7 @@ static void handle(u8 type, const u8 *d, u32 len, u16 rseq) {
         if (prx_w - prx_r >= PR_N) { g_v.rel_drop++; break; }   // (zuverlässige werden vorher zurückgehalten, s. rx_ok)
         struct portrx *p = &prx[prx_w % PR_N];
         p->port = d[0]; p->aid = d[1]; p->len = (u16)(len - 6);
-        if (p->len > sizeof p->data) break;
+        if (p->len > sizeof p->data) { g_v.rel_drop++; break; }
         mcpy(p->data, d + 6, p->len);
         // Sync-Zähler des Spiels (Port 4, Typ 0x05, u32 ab Byte 1): Der Host zählt jeden Frame hoch,
         // der Client übernimmt den Wert. Netzlaufzeit in Frames dazurechnen, sonst läuft der Client
@@ -466,7 +470,7 @@ static void handle(u8 type, const u8 *d, u32 len, u16 rseq) {
         if (aid == (g_v.my_aid & 3) || n == 0 || n > DS_REDUN || rn > DS_REPAIR) break;
         if (!ds_active || (ds_seq >= 2 * DSH && ds_seq < 0xFFFF - 2 * DSH && seq < PREH)) {
             // Rennen N+1 hat beim Absender schon begonnen, hier noch nicht: zwischenspeichern statt verwerfen
-            u32 bl = 0, hb = rn ? 8 : 6; while (bl < 40 && (bl + 1) * (n + rn) <= len - hb) bl++;   // Blocklänge ohne Division
+            u32 bl = 0, hb = rn ? 8 : 6; while (bl < DS_BLK && (bl + 1) * (n + rn) <= len - hb) bl++;   // Blocklänge ohne Division
             if (seq >= PREH + DS_REDUN) break;      // Nachzügler vom alten Rennen
             for (u32 j = 0; j < n; j++) {
                 u16 s2 = (u16)(seq - j); if (s2 >= PREH) continue;
@@ -502,7 +506,7 @@ void vwm_on_udp(const u8 *data, u32 len) {
     g_v.dg_rx++; last_rx = net_frame();
     u16 ack = rd16(data + 6), sack = rd16(data + 8);
     for (int i = 0; i < REL_N; i++) {
-        struct relmsg *m = &relq[i];
+        struct relout *m = &relq[i];
         if (!m->used) continue;
         s16 d = (s16)(m->seq - ack);
         if (d <= 0) m->used = 0;
@@ -730,7 +734,7 @@ static u32 popc(u32 x) { u32 c = 0; while (x) { c += x & 1; x >>= 1; } return c;
 s32 vwm_call_0202DE7C(u8 *info, u16 port, u16 bitmap, u16 datalen, s32 dbl) {      // WM_StartDataSharing
     (void)port; (void)dbl;
     mset(pred_ok, 0, sizeof pred_ok); mset(pred_hold, 0, sizeof pred_hold);
-    ds_active = 1; ds_len = datalen > 40 ? 40 : datalen; ds_bm = bitmap; ds_have = 0; ds_seq = 0; ds_waitcnt = 0; ds_hold = 0;
+    ds_active = 1; ds_len = datalen > DS_BLK ? DS_BLK : datalen; ds_bm = bitmap; ds_have = 0; ds_seq = 0; ds_waitcnt = 0; ds_hold = 0;
     mset(ds_hok, 0, sizeof ds_hok);
     for (int i = 0; i < 4; i++) { ds_peer_seq[i] = 0; ds_peer_rtt[i] = 0; ds_off[i] = 0; ds_skip[i] = 0; }
     for (u32 a = 0; a < 4; a++) {
