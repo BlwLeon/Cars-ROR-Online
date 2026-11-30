@@ -334,10 +334,13 @@ class MiniWS:
         host, port = u.hostname, u.port or (443 if u.scheme == "wss" else 80)
         raw = socket.create_connection((host, port), timeout=15)
         if u.scheme == "wss":
-            try:                       # Mac-App: das gepackte Python kennt die System-Zertifikate nicht -> certifi
-                import certifi; ctx = ssl.create_default_context(cafile=certifi.where())
+            # System-Zertifikate + certifi (Mac-App kennt die System-Zertifikate nicht, Windows hat manchmal
+            # ein veraltetes Stammzertifikat-Lager -> "certificate verify failed")
+            ctx = ssl.create_default_context()
+            try:
+                import certifi; ctx.load_verify_locations(cafile=certifi.where())
             except Exception:
-                ctx = ssl.create_default_context()
+                pass
             self.s = ctx.wrap_socket(raw, server_hostname=host)
         else:
             self.s = raw

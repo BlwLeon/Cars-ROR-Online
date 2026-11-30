@@ -31,7 +31,7 @@ if (Test-Path ".venv") {
 if (-not (Test-Path ".venv")) { Run $py ($pyArgs + @("-m", "venv", ".venv")) }
 $vpy = Join-Path $here ".venv\Scripts\python.exe"
 Run $vpy @("-m", "pip", "install", "--upgrade", "pip", "-q")
-Run $vpy @("-m", "pip", "install", "-q", "pywebview", "pysdl2", "pysdl2-dll")
+Run $vpy @("-m", "pip", "install", "-q", "pywebview", "pysdl2", "pysdl2-dll", "certifi")
 if ($OwnBootloader) {
     Write-Host "PyInstaller mit eigenem Starter (Bootloader) aus dem Quellcode ..."
     $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
@@ -45,9 +45,11 @@ if ($OwnBootloader) {
 Run $vpy @("-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "RORM Online",
     "--icon", "assets\icon.ico", "--add-data", "ui;ui", "--add-data", "assets\melonDS.default.toml;assets",
     "--add-data", "core\patch_rom.py;core", "--add-data", "core\blzlib.py;core", "--collect-all", "sdl2dll",
+    "--hidden-import", "certifi", "--collect-data", "certifi",
     "--distpath", "dist", "--workpath", "build", "main.py")
 # Server (ebenfalls Ordner-Build, eigener Unterordner)
 Run $vpy @("-m", "PyInstaller", "--noconfirm", "--clean", "--console", "--name", "RORM-Server",
+    "--hidden-import", "certifi", "--collect-data", "certifi",
     "--icon", "assets\icon.ico", "--distpath", "dist", "--workpath", "build", (Join-Path $repo "server\server.py"))
 
 & (Join-Path $here "get_melonds.ps1")

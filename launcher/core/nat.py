@@ -96,14 +96,19 @@ def local_ip():
 
 # ---------------- Lobby (HTTP) ----------------
 def ssl_context():
-    """TLS-Kontext mit Zertifikaten. Das in die Mac-App gepackte Python findet die Zertifikate des Systems nicht
-    ("unable to get local issuer certificate") -> mitgeliefertes certifi nehmen, wenn vorhanden."""
+    """TLS-Kontext: Zertifikate des Systems UND die mitgelieferte certifi-Liste.
+    - Mac-App: das gepackte Python findet die System-Zertifikate gar nicht.
+    - Windows: Python liest nur, was schon im Zertifikatspeicher liegt; Windows lädt fehlende Stammzertifikate aber
+      erst bei Bedarf nach (Browser lösen das aus, Python nicht) -> "certificate verify failed" auf manchen PCs.
+    Die System-Zertifikate bleiben dabei, damit z. B. Firmen-Proxys/Virenscanner mit eigenem Zertifikat weiter gehen."""
     import ssl
+    ctx = ssl.create_default_context()
     try:
         import certifi
-        return ssl.create_default_context(cafile=certifi.where())
+        ctx.load_verify_locations(cafile=certifi.where())
     except Exception:
-        return ssl.create_default_context()
+        pass
+    return ctx
 
 
 def _http(url, data=None, timeout=6):
