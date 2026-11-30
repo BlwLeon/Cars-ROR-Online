@@ -67,7 +67,7 @@ starts the game with one click.
 * 🏎️ **Opponent prediction** – other cars are shown where they are now, not where they were a few frames ago
   (can be switched off under *Settings → General*)
 * 🏆 **Ranked mode** – community ranked races with MMR, ranks and automatic scoring via the
-  [ranked Discord](https://discord.gg/nRWZTUdSYg) (turn on under *Settings → General → Show ranked features*)
+  [ranked Discord](https://discord.gg/J65zgFV8b9) (turn on under *Settings → General → Show ranked features*)
 * 🔓 **Everything unlocked online** – a separate online profile (profile slot 3) with all cars and tracks;
   your own story profiles stay untouched
 * 📊 **Profile & stats** – races, wins, average place and your most frequent rivals; click a race to see every
@@ -127,7 +127,7 @@ program path. Allow `RORM Online.exe` and `server\RORM-Server.exe` for private *
 
 ### Ranked (community Discord)
 
-Ranked races are run by a community bot in the **[ranked Discord](https://discord.gg/nRWZTUdSYg)**:
+Ranked races are run by a community bot in the **[ranked Discord](https://discord.gg/J65zgFV8b9)**:
 1. In the launcher: *Settings → General* → **Show ranked features** (the first time it shows a short notice).
 2. In Discord type `/link`, then enter the code under *Profile → Discord (ranked)* → **Link**.
 3. Join the queue with `/c` (`/ch` if you can host). With four players the bot opens a lobby channel: vote FFA/2v2

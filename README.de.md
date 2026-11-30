@@ -71,7 +71,7 @@ startet das Spiel mit einem Klick.
 * 🏎️ **Vorausberechnung der Gegner** – andere Autos erscheinen dort, wo sie jetzt sind, nicht wo sie vor ein
   paar Frames waren (abschaltbar unter *Einstellungen → Allgemein*)
 * 🏆 **Ranked-Modus** – Ranglistenrennen der Community mit MMR, Rängen und automatischer Wertung über den
-  [Ranked-Discord](https://discord.gg/nRWZTUdSYg) (einschalten unter *Einstellungen → Allgemein → Ranglisten-Funktionen anzeigen*)
+  [Ranked-Discord](https://discord.gg/J65zgFV8b9) (einschalten unter *Einstellungen → Allgemein → Ranglisten-Funktionen anzeigen*)
 * 🔓 **Online alles freigeschaltet** – eigenes Online-Profil (Profilplatz 3) mit allen Autos und Strecken;
   deine Story-Profile bleiben unberührt
 * 📊 **Profil & Statistik** – Rennen, Siege, Ø Platz und häufigste Gegner; Klick auf ein Rennen zeigt alle Fahrer
@@ -134,7 +134,7 @@ zulassen (*Windows-Sicherheit → Firewall → App durch die Firewall zulassen*)
 
 ### Ranked (Community-Discord)
 
-Ranglistenrennen organisiert ein Community-Bot im **[Ranked-Discord](https://discord.gg/nRWZTUdSYg)**:
+Ranglistenrennen organisiert ein Community-Bot im **[Ranked-Discord](https://discord.gg/J65zgFV8b9)**:
 1. Im Launcher: *Einstellungen → Allgemein* → **Ranglisten-Funktionen anzeigen** (beim ersten Mal erscheint ein kurzer Hinweis).
 2. Im Discord `/link` eingeben und den Code unter *Profil → Discord (Ranked)* eintragen → **Verknüpfen**.
 3. Mit `/c` in die Queue (`/ch`, wenn du hosten kannst). Zu viert legt der Bot einen Lobby-Kanal an: FFA/2v2 und ein

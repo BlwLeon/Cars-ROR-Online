@@ -44,7 +44,7 @@ from core import paths, settings, rom, melon, servers, save, history, pad, i18n,
 from core.i18n import T  # noqa: E402
 
 VERSION = "1.0.0-beta7"
-RANKED_DISCORD = "https://discord.gg/nRWZTUdSYg"   # Community-Discord für den Ranglistenmodus (permanenter Link)
+RANKED_DISCORD = "https://discord.gg/J65zgFV8b9"   # Community-Discord für den Ranglistenmodus (permanenter Link)
 RANKED_LINKS = {RANKED_DISCORD}
 
 
