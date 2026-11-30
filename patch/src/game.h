@@ -3,6 +3,8 @@
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 typedef signed int s32; typedef signed short s16;
 typedef void (*WMCallback)(void *arg);
+extern volatile u32 g_crumb;      // Diagnose: zuletzt aktiver Patch-Teil (crash.c)
+void crash_install(void);
 
 #define G_PAD_READ          ((u16 (*)(void))0x02019754)
 #define G_OS_GETMAC         ((void (*)(u8 *))0x0209CBE4)

@@ -111,7 +111,9 @@ static void cb_send(void *arg) {
     tx_busy = 0;
     tx_kick();
 }
-static void cb_dcf(void *arg) {
+static void cb_dcf_(void *arg);
+static void cb_dcf(void *arg) { u32 o = g_crumb; g_crumb = 0x50; cb_dcf_(arg); g_crumb = o; }
+static void cb_dcf_(void *arg) {
     u16 *c = arg;
     if (c[0] != API_START_DCF) return;
     if (c[1] != 0) { note_cb(arg); ev_flag = 2; return; }
@@ -321,12 +323,15 @@ static void restore_header(void) {
 }
 
 // Ersetzt den PAD_Read-Aufruf in Pad::Update (0x02019748) - läuft einmal pro Frame
+u32 crash_frame(void) { return g_dbg.frame; }
 u16 hook_pad_read(void) {
     u16 k = G_PAD_READ();
-    restore_header();
+    crash_install();
+    g_crumb = 0x10; restore_header();
     g_dbg.frame++;
-    net_tick();
-    vwm_tick();
-    qol_tick(g_cfg.auto_mode, g_cfg.auto_profile);
+    g_crumb = 0x11; net_tick();
+    g_crumb = 0x12; vwm_tick();
+    g_crumb = 0x13; qol_tick(g_cfg.auto_mode, g_cfg.auto_profile);
+    g_crumb = 0;
     return k;
 }

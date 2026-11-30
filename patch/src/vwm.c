@@ -594,7 +594,7 @@ void vwm_tick(void) {
             wr16(b + 16, p->len); wr16(b + 18, p->aid); mcpy(b + 20, peer_mac[p->aid & 3], 6);
             *(void **)(b + 28) = port_arg[port];
             wr16(b + 32, (u16)g_v.my_aid); wr16(b + 34, (u16)g_v.conn_bm);
-            port_cb[port](b);
+            { u32 o = g_crumb; g_crumb = 0x40 | (port & 15); port_cb[port](b); g_crumb = o; }
         }
         prx_r++;
     }
@@ -652,7 +652,11 @@ s32 vwm_hook_020A1208(WMCallback cb) {                                          
     if (g_v.role == R_CLIENT) port_event(7, 0);       // Parent für alle Ports als verbunden melden
     return OPERATING;
 }
+static s32 port_send(WMCallback cb, void *arg, const u8 *data, u16 size, u16 dest, u16 port, u16 prio);
 s32 vwm_hook_020A1370(WMCallback cb, void *arg, const u8 *data, u16 size, u16 dest, u16 port, u16 prio) { // WM_SetMPDataToPortEx
+    u32 o = g_crumb; g_crumb = 0x30 | (port & 15); s32 r = port_send(cb, arg, data, size, dest, port, prio); g_crumb = o; return r;
+}
+static s32 port_send(WMCallback cb, void *arg, const u8 *data, u16 size, u16 dest, u16 port, u16 prio) {
     (void)prio;
     u16 sent = 0;
     if (g_v.role != R_NONE && size <= 512) {
@@ -751,7 +755,11 @@ s32 vwm_call_0202DE7C(u8 *info, u16 port, u16 bitmap, u16 datalen, s32 dbl) {   
     g_v.ds_len = ds_len; g_v.ds_bm = ds_bm;
     return 0;
 }
+static s32 ds_step(u8 *info, const u8 *send, u8 *set);
 s32 vwm_call_0202E230(u8 *info, const u8 *send, u8 *set) {                         // WM_StepDataSharing
+    u32 o = g_crumb; g_crumb = 0x20; s32 r = ds_step(info, send, set); g_crumb = o; return r;
+}
+static s32 ds_step(u8 *info, const u8 *send, u8 *set) {
     (void)info;
     if (!ds_active) return 3;
     { u32 nf = net_frame(); if (nf - ds_last_step > 60) ds_run = 0; ds_last_step = nf; }   // neues Rennen / nach Pause
