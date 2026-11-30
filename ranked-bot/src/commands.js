@@ -14,6 +14,9 @@ function definitions(cfg) {
     new SlashCommandBuilder().setName('c').setDescription('Join the ranked queue'),
     new SlashCommandBuilder().setName('ch').setDescription('Join the queue and offer to host (inside a lobby: volunteer as host)'),
     new SlashCommandBuilder().setName('d').setDescription('Leave the ranked queue'),
+    new SlashCommandBuilder().setName('queue').setDescription('Show who is in the ranked queue'),
+    new SlashCommandBuilder().setName('noshow').setDescription(`Report a player who did not show up (removed, −${cfg.ranked.noShowPenalty ?? 50} MMR, lobby continues)`)
+      .addUserOption((o) => o.setName('player').setDescription('Player who did not show up').setRequired(true)),
     new SlashCommandBuilder().setName('table').setDescription('Show the current table of this lobby'),
     new SlashCommandBuilder().setName('edittable').setDescription('Fix the table (wrong place, disconnect, missing race)')
       .addIntegerOption((o) => o.setName('race').setDescription('Race number (race that was not recorded: next number)').setRequired(true).setMinValue(1).setMaxValue(30))
@@ -42,6 +45,11 @@ function definitions(cfg) {
       .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('submit').setDescription('Admin: rate the table now (no correction window, with the races so far)')
       .setDefaultMemberPermissions(ADMIN),
+    new SlashCommandBuilder().setName('penalty').setDescription('Admin: MMR penalty for a player (no-show, leaving, unsportsmanlike)')
+      .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+      .addIntegerOption((o) => o.setName('amount').setDescription('MMR to subtract').setRequired(true).setMinValue(1).setMaxValue(500))
+      .addStringOption((o) => o.setName('reason').setDescription('Reason (shown publicly)').setMaxLength(200))
+      .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('reseteverything').setDescription('Admin: delete ALL ranked data (MMR, stats, events) – asks for confirmation')
       .addBooleanOption((o) => o.setName('links').setDescription('Also remove all launcher links (everyone has to /link again)'))
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
@@ -52,7 +60,7 @@ function definitions(cfg) {
   ].map((c) => c.setDMPermission(false).toJSON());
 }
 
-function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything }) {
+function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce }) {
   const name = (i) => i.member?.displayName ?? i.user.globalName ?? i.user.username;
   const eph = (i, content) => i.reply({ content, ephemeral: true });
   const lobbyEvent = (i) => {
@@ -121,6 +129,30 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
         target: i.options.getUser('player').id, place: i.options.getInteger('place') }));
       return r.ok ? eph(i, '✏️ Changed – the new table is in the channel.') : eph(i, r.msg);
     },
+    async queue(i) {
+      const q = store.queue();
+      const mins = (r) => Math.floor((Date.now() - r.joined_at) / 60000);
+      const e = R.queueEmbed(q, cfg.ranked.roomSize);
+      if (q.length) e.description = q.map((p, n) => `**${n + 1}.** ${p.name}${p.can_host ? ' 🏠' : ''} · ${mins(p)} min`).join('\n');
+      return i.reply({ embeds: [e], ephemeral: !isQueueChannel(i.channel) });
+    },
+    async noshow(i) {
+      const ev = lobbyEvent(i);
+      if (!ev) return eph(i, 'Only inside a running ranked lobby.');
+      const r = await events.serial(() => events.noShow(store.eventByChannel(i.channelId), {
+        by: i.user.id, isAdmin: isAdmin(i.member), target: i.options.getUser('player').id }));
+      return r.ok ? eph(i, '✅ Done.') : eph(i, r.msg);
+    },
+    async penalty(i) {
+      if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
+      const u = i.options.getUser('player'), amount = i.options.getInteger('amount'), reason = i.options.getString('reason') || '';
+      const member = await i.guild.members.fetch(u.id).catch(() => null);
+      const r = store.penalize(u.id, member?.displayName ?? u.username, amount, reason, i.user.id, cfg.mmr.start, cfg.mmr.floor ?? 0);
+      const txt = `⚖️ **Penalty** for <@${u.id}>: −${r.before - r.after} MMR (${r.before} → **${r.after}**)${reason ? ` · ${reason}` : ''}`;
+      await i.reply({ content: txt, allowedMentions: { users: [] } });
+      events.bg('announce', () => announce(txt));             // Ergebnis-Kanal + Rangliste aktualisieren
+      events.bg('roles', () => roles.syncMany([u.id]));
+    },
     async dcpoints(i) {
       const ev = lobbyEvent(i);
       if (!ev) return eph(i, 'Only inside a running ranked lobby.');
@@ -159,6 +191,8 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
         { name: 'Events', value: `${p.events} (${p.wins} won)`, inline: true },
         { name: 'Races', value: `${st.races || 0} · ${st.wins || 0} wins · avg. place ${st.avg_place ?? '–'} · ${st.dnfs || 0} DNF` },
         { name: 'Recent events', value: hist || '–', inline: true },
+        ...(store.penalties(u.id, 3).length ? [{ name: 'Penalties', value: store.penalties(u.id, 3).map((x) =>
+          `−${x.before - x.after}${x.reason ? ` · ${x.reason}` : ''} (<t:${Math.floor(x.at / 1000)}:d>)`).join('\n') }] : []),
         { name: 'Best laps', value: st.best.map((b) => `${R.TRACKS[b.track] ?? b.track}: **${R.fmtCs(b.best)}**`).join('\n') || '–', inline: true },
       ] }] });
     },

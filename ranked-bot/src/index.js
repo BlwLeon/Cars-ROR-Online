@@ -136,7 +136,13 @@ async function resetEverything(links) {
   return { ok: true, n: r.ids.length };
 }
 
-const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything });
+// Strafen öffentlich im Ergebnis-Kanal, danach Rangliste neu
+async function announce(text) {
+  if (text) await sendTo(cfg.channels.results, { content: text, allowedMentions: { users: [] } }).catch(() => {});
+  await io.refreshLeaderboard();
+}
+
+const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby, roles, resetEverything, announce });
 
 function setup(client) {
 client.once(Events.ClientReady, async () => {
@@ -150,9 +156,17 @@ client.once(Events.ClientReady, async () => {
     if (ticking) return;                    // vorheriger Takt hängt noch -> nicht stapeln
     ticking = true;
     try { await events.serial(() => events.tick()); } finally { ticking = false; }
-    const gone = store.queueExpire(Date.now() - cfg.ranked.queueTimeoutMinutes * 60000);
-    if (gone.length) await sendTo(cfg.channels.queue, { content: `⌛ Removed from the queue after ${cfg.ranked.queueTimeoutMinutes} minutes: ${gone.map((id) => `<@${id}>`).join(' ')}`,
-      allowedMentions: { users: [] } }).catch(() => {});
+    // Queue: nach queueReminderMinutes erinnern (Knopf "Stay"), nach queueTimeoutMinutes automatisch /d
+    const remindMin = cfg.ranked.queueReminderMinutes ?? 30, outMin = cfg.ranked.queueTimeoutMinutes ?? 35;
+    const nudge = store.queueRemind(Date.now() - remindMin * 60000);
+    if (nudge.length) await sendTo(cfg.channels.queue, {
+      content: `⏰ ${nudge.map((id) => `<@${id}>`).join(' ')} you have been in the queue for ${remindMin} minutes. ` +
+        `Still there? Click **Stay** (or type \`/c\`) – otherwise you are removed <t:${Math.floor((Date.now() + (outMin - remindMin) * 60000) / 1000)}:R>.`,
+      components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Stay in queue', custom_id: 'stay' }] }],
+      allowedMentions: { users: nudge } }).catch(() => {});
+    const gone = store.queueExpire(Date.now() - outMin * 60000);
+    if (gone.length) await sendTo(cfg.channels.queue, { content: `⌛ Removed from the queue after ${outMin} minutes without reaction: ${gone.map((id) => `<@${id}>`).join(' ')}`,
+      embeds: [R.queueEmbed(store.queue(), cfg.ranked.roomSize)], allowedMentions: { users: [] } }).catch(() => {});
   }, 5000);
 });
 
@@ -165,6 +179,11 @@ client.on('interactionCreate', async (i) => {
       if (Date.now() - Number(ts) > 60000) return i.update({ content: 'Confirmation expired – run `/reseteverything` again.', components: [] });
       const r = await events.serial(() => resetEverything(mode === '1'));
       return i.update({ content: r.ok ? `🧹 **Everything reset.** ${r.n} player(s) are back to placement. A backup is in the bot's data folder.` : r.msg, components: [] });
+    }
+    if (i.isButton() && i.customId === 'stay') {
+      return i.reply({ ephemeral: true, content: store.queueTouch(i.user.id)
+        ? `👍 You stay in the queue (next reminder in ${cfg.ranked.queueReminderMinutes ?? 30} minutes).`
+        : 'You are not in the queue (anymore) – join again with `/c`.' });
     }
     if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
     if (i.isButton() && i.customId.startsWith('pkg:')) {

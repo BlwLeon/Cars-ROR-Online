@@ -12,6 +12,8 @@ Zusammengeführt aus den beiden Community-Entwürfen (Queue-Bot `rorm-bot` und T
    des Launchers (MAC) zu deinem Discord-Konto. Mehrere PCs pro Person sind möglich.
 2. **Queue:** in `#queue-join` mit `/c` beitreten, `/ch` = beitreten *und* „ich kann mit meinem Netzwerk hosten“,
    `/d` = verlassen. Nur verknüpfte Spieler dürfen in die Queue.
+   Nach 30 Minuten erinnert der Bot (Knopf **Stay** oder erneut `/c`), nach 35 Minuten ohne Reaktion nimmt er dich raus.
+   Kommt jemand aus der Lobby nicht: `/noshow` – er bekommt eine MMR-Strafe und ihr fahrt zu dritt weiter.
 3. **Lobby:** Sind 4 Spieler da, legt der Bot den Kanal `lobby-1` an (Nummer steigt, wenn schon Lobbys laufen).
    Lesen dürfen alle, schreiben nur die 4 Spieler und Admins.
 4. **Abstimmung FFA / 2v2** per Knopf. Wenn alle abgestimmt haben oder die Zeit um ist, steht das Format fest.
@@ -40,15 +42,18 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 |---|---|---|
 | `/link` | überall | alle – Code für den Launcher |
 | `/unlink [player]` | überall | alle – eigene Launcher-Verknüpfungen löschen (MMR bleibt); Admins auch für andere |
+| `/queue` | überall (im Queue-Kanal öffentlich, sonst nur für dich) – wer wartet und wie lange | alle |
 | `/c` · `/ch` · `/d` | `#queue-join` (`/ch` auch in der Lobby: als Host melden) | verknüpfte Spieler |
 | `/table` | Lobby | alle |
 | `/edittable race player place` | Lobby | Spieler der Lobby, Admins |
+| `/noshow player` | Lobby, vor dem ersten Rennen: Spieler ist nicht gekommen → raus aus der Lobby, −`noShowPenalty` (50) MMR, Lobby läuft mit den übrigen weiter (2v2 wird FFA, unter 2 Spielern Abbruch) | Admins jederzeit, Spieler der Lobby nach `noShowMinutes` (10) |
 | `/dcpoints player race` | Lobby: Spieler, der durch Verbindungsabbruch Letzter war (oder gar nicht im Rennen), bekommt die Punkte des letzten Platzes + `dcBonus` (2) | Spieler der Lobby, Admins |
 | `/mmr [player]` · `/leaderboard` · `/h2h a b` · `/track track` | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
 | `/closechannel` | beendete Lobby: Kanal sofort löschen statt nach 60 Minuten | Admins |
+| `/penalty player amount [reason]` | MMR-Strafe (z. B. Verlassen, unsportlich), öffentlich im Ergebnis-Kanal, steht bei `/mmr` | Admins |
 | `/syncroles` | allen Ranked-Spielern die Rolle ihres aktuellen Rangs geben (z. B. nach dem Anlegen der Rollen) | Admins |
 | `/reseteverything [links]` | ALLE Ranked-Daten löschen (MMR, Statistik, Events; mit `links:true` auch die Verknüpfungen) – mit Bestätigungsknopf, vorher automatisches Backup in `data/` | nur Administrator |
 | `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |

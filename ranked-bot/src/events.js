@@ -236,6 +236,49 @@ class EventManager {
     return { ok: true };
   }
 
+  /** /noshow: Spieler ist nicht erschienen -> aus der Lobby, MMR-Strafe, Lobby läuft mit den übrigen weiter (2v2 -> FFA).
+   *  Admins jederzeit vor dem ersten Rennen; Spieler der Lobby erst nach `noShowMinutes` Wartezeit. */
+  async noShow(ev, { by, isAdmin, target }) {
+    if (!['voting', 'trackvote', 'hosting', 'running'].includes(ev.status)) return { ok: false, msg: 'This lobby is not running.' };
+    if (ev.races.length) return { ok: false, msg: 'Races have already been driven – for a disconnect use `/dcpoints`.' };
+    const who = ev.lineup.find((p) => p.id === target);
+    if (!who) return { ok: false, msg: 'This player is not in the lobby.' };
+    if (!isAdmin) {
+      if (!ev.lineup.some((p) => p.id === by)) return { ok: false, msg: 'Only players of this lobby or admins.' };
+      if (by === target) return { ok: false, msg: 'You cannot report yourself.' };
+      const wait = (this.rc.noShowMinutes ?? 10) * 60000, since = this.now() - (ev.createdAt || 0);
+      if (since < wait) return { ok: false, msg: `Give them a bit more time – players can report a no-show <t:${Math.floor(((ev.createdAt || 0) + wait) / 1000)}:R> (admins anytime).` };
+    }
+    const pen = this.rc.noShowPenalty ?? 50;
+    const r = this.store.penalize(target, who.name, pen, `No-show in lobby ${ev.num}`, by, this.cfg.mmr.start, this.cfg.mmr.floor ?? 0);
+    ev.lineup = ev.lineup.filter((p) => p.id !== target);
+    delete ev.votes?.[target]; delete ev.pkgVotes?.[target];
+    if (ev.host === target) ev.host = null;
+    const was2v2 = ev.format === '2v2';
+    if (was2v2) { ev.format = 'FFA'; ev.teams = null; }
+    (ev.noShows ||= []).push({ id: target, by, penalty: pen, at: this.now() });
+    this.save(ev);
+    this.bg('roles', () => this.io.syncRoles?.([target]));
+    const head = `🚫 **${who.name}** did not show up – removed from the lobby (−${r.before - r.after} MMR).`;
+    if (ev.lineup.length < 2) {
+      await this.io.send(ev.channelId, { content: head });
+      await this.cancel(ev, 'not enough players left');
+      return { ok: true };
+    }
+    await this.io.send(ev.channelId, { content: `${head} The lobby continues with **${ev.lineup.length} players**` +
+      `${was2v2 ? ' as **FFA** (2v2 needs four)' : ''}.` });
+    if (ev.status === 'voting') {
+      if (Object.keys(ev.votes).length >= ev.lineup.length) await this.resolveVote(ev);
+      else await this.io.edit(ev.channelId, ev.voteMsgId, R.voteMessage(ev, this.cfg));
+    } else if (ev.status === 'trackvote') {
+      if (Object.keys(ev.pkgVotes).length >= ev.lineup.length) await this.resolvePackages(ev);
+      else await this.io.edit(ev.channelId, ev.pkgMsgId, R.packageMessage(ev, this.cfg));
+    } else if (!ev.host) {
+      await this.io.send(ev.channelId, R.setupMessage(ev, this.cfg, false));     // Host fehlt -> /ch
+    }
+    return { ok: true };
+  }
+
   /** /dcpoints: Spieler war im Rennen durch Verbindungsabbruch Letzter -> Punkte des letzten Platzes + dcBonus. */
   async dcPoints(ev, { by, isAdmin, raceNo, target }) {
     if (!['running', 'confirm', 'hosting'].includes(ev.status)) return { ok: false, msg: 'This event can no longer be edited.' };

@@ -170,3 +170,34 @@ test('/reseteverything: Store leert alles außer Verknüpfungen, Backup wird ang
   store.resetAll(dir, { links: true });
   assert.strictEqual(store.macsOf('a').length, 0);
 });
+
+test('/noshow: Spieler raus, Strafe, 2v2 wird FFA, Spieler erst nach Wartezeit', async () => {
+  const { store, em, players, adv } = setup();
+  const ev = await em.create(players);
+  for (const id of ['a', 'b']) await em.vote(ev.id, id, '2v2');
+  let e = store.eventByRc(ev.rc);
+  assert.strictEqual((await em.noShow(e, { by: 'a', target: 'd' })).ok, false);                 // zu früh für Spieler
+  adv((cfg.ranked.noShowMinutes ?? 10) * 60000 + 1);
+  assert.strictEqual((await em.noShow(store.eventByRc(ev.rc), { by: 'd', target: 'd' })).ok, false);   // nicht sich selbst
+  assert.ok((await em.noShow(store.eventByRc(ev.rc), { by: 'a', target: 'd' })).ok);
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.lineup.length, 3);
+  assert.strictEqual(store.player('d').mmr, cfg.mmr.start - (cfg.ranked.noShowPenalty ?? 50));
+  await em.vote(e.id, 'c', '2v2');                                     // alle 3 haben abgestimmt -> Format steht
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.format, 'FFA');                                 // 2v2 geht zu dritt nicht
+  assert.ok((await em.noShow(e, { by: 'x', isAdmin: true, target: 'c' })).ok);
+  assert.strictEqual((await em.noShow(store.eventByRc(ev.rc), { by: 'x', isAdmin: true, target: 'b' })).ok, true);
+  assert.strictEqual(store.eventByRc(ev.rc).status, 'cancelled');      // unter 2 Spielern -> Abbruch
+});
+
+test('Queue: Erinnerung einmal, erneutes /c behält den Platz und setzt den Timeout zurück', () => {
+  const { store } = setup();
+  store.queueAdd('a', 'A', false); store.queueAdd('b', 'B', false);
+  store.q("UPDATE queue SET joined_at=joined_at-100000, active_at=active_at-100000 WHERE discord_id='a'").run();
+  assert.deepStrictEqual(store.queueRemind(Date.now() - 50000), ['a']);
+  assert.deepStrictEqual(store.queueRemind(Date.now() - 50000), []);
+  store.queueAdd('a', 'A', false);
+  assert.strictEqual(store.queue()[0].discord_id, 'a');                // Reihenfolge bleibt
+  assert.deepStrictEqual(store.queueExpire(Date.now() - 50000), []);   // Timeout neu
+});

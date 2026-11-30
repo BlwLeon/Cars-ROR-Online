@@ -27,7 +27,13 @@ CREATE TABLE IF NOT EXISTS results (race_id TEXT, mac TEXT, discord_id TEXT, nam
 CREATE INDEX IF NOT EXISTS idx_results_user ON results(discord_id);
 CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at INTEGER);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS penalties (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT, amount INTEGER, reason TEXT,
+  by_id TEXT, before INTEGER, after INTEGER, at INTEGER);
 `);
+    // ältere Datenbanken: Queue-Spalten für Erinnerung/Timeout nachrüsten
+    for (const col of ['active_at INTEGER', 'reminded INTEGER DEFAULT 0']) {
+      try { this.db.exec(`ALTER TABLE queue ADD COLUMN ${col}`); } catch { /* gibt es schon */ }
+    }
   }
   q(sql) { return this.db.prepare(sql); }
 
@@ -86,13 +92,32 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
   queue() { return this.q('SELECT * FROM queue ORDER BY joined_at').all(); }
   queueAdd(id, name, canHost) {
     const ex = this.q('SELECT * FROM queue WHERE discord_id=?').get(id);
-    if (ex) { this.q('UPDATE queue SET can_host=MAX(can_host,?), name=? WHERE discord_id=?').run(canHost ? 1 : 0, name, id); return false; }
-    this.q('INSERT INTO queue VALUES (?,?,?,?)').run(id, name, canHost ? 1 : 0, Date.now());
+    if (ex) {      // erneutes /c bzw. /ch: Platz bleibt, Timeout beginnt von vorn
+      this.q('UPDATE queue SET can_host=MAX(can_host,?), name=?, active_at=?, reminded=0 WHERE discord_id=?').run(canHost ? 1 : 0, name, Date.now(), id);
+      return false;
+    }
+    this.q('INSERT INTO queue (discord_id, name, can_host, joined_at, active_at, reminded) VALUES (?,?,?,?,?,0)').run(id, name, canHost ? 1 : 0, Date.now(), Date.now());
     return true;
   }
   queueRemove(id) { return Number(this.q('DELETE FROM queue WHERE discord_id=?').run(id).changes) > 0; }
   queueClear() { this.q('DELETE FROM queue').run(); }
-  queueExpire(olderThan) { return this.q('DELETE FROM queue WHERE joined_at<? RETURNING discord_id').all(olderThan).map((r) => r.discord_id); }
+  queueExpire(olderThan) { return this.q('DELETE FROM queue WHERE COALESCE(active_at, joined_at)<? RETURNING discord_id').all(olderThan).map((r) => r.discord_id); }
+  /** Spieler, die seit `olderThan` nichts getan haben und noch nicht erinnert wurden (werden als erinnert markiert) */
+  queueRemind(olderThan) {
+    return this.q('UPDATE queue SET reminded=1 WHERE reminded=0 AND COALESCE(active_at, joined_at)<? RETURNING discord_id').all(olderThan).map((r) => r.discord_id);
+  }
+  queueTouch(id) { return Number(this.q('UPDATE queue SET active_at=?, reminded=0 WHERE discord_id=?').run(Date.now(), id).changes) > 0; }
+
+  // ---- Strafen ----
+  penalize(id, name, amount, reason, by, start, floor = 0) {
+    const p = this.ensurePlayer(id, name, start);
+    const after = Math.max(floor, p.mmr - amount);
+    this.q('UPDATE players SET mmr=?, updated=? WHERE discord_id=?').run(after, Date.now(), id);
+    this.q('INSERT INTO penalties (discord_id, amount, reason, by_id, before, after, at) VALUES (?,?,?,?,?,?,?)')
+      .run(id, amount, reason || null, by || null, p.mmr, after, Date.now());
+    return { before: p.mmr, after };
+  }
+  penalties(id, limit = 5) { return this.q('SELECT * FROM penalties WHERE discord_id=? ORDER BY id DESC LIMIT ?').all(id, limit); }
 
   // ---- Events ----
   createEvent(ev) {
@@ -165,7 +190,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
     this.db.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
     this.db.exec('BEGIN');
     try {
-      for (const t of ['players', 'mmr_history', 'results', 'races', 'events', 'queue', 'link_codes']) this.db.exec(`DELETE FROM ${t}`);
+      for (const t of ['players', 'mmr_history', 'results', 'races', 'events', 'queue', 'link_codes', 'penalties']) this.db.exec(`DELETE FROM ${t}`);
       if (links) this.db.exec('DELETE FROM links');
       this.db.exec("DELETE FROM sqlite_sequence WHERE name='events'");
       this.db.exec('COMMIT');

@@ -24,7 +24,8 @@
     "voteSeconds": 90,
     "confirmMinutes": 5,
     "deleteLobbyAfterMinutes": 60,
-    "queueTimeoutMinutes": 60,
+    "queueTimeoutMinutes": 35,
+    "queueReminderMinutes": 30,
     "linkCodeMinutes": 10,
     "trackPackages": 4,
     "glitchShare": 0.5,
@@ -122,7 +123,9 @@
         "name": "Mine Shaft"
       }
     ],
-    "dcBonus": 2
+    "dcBonus": 2,
+    "noShowPenalty": 50,
+    "noShowMinutes": 10
   },
   "mmr": {
     "start": 1000,
