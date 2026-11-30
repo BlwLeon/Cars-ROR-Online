@@ -34,7 +34,9 @@ function definitions(cfg) {
     new SlashCommandBuilder().setName('editraceamount').setDescription('Admin: Anzahl der Rennen ändern (in einer Lobby: nur diese, sonst für neue Lobbys)')
       .addIntegerOption((o) => o.setName('anzahl').setDescription('Rennen pro Event').setRequired(true).setMinValue(1).setMaxValue(30))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
-    new SlashCommandBuilder().setName('finish').setDescription('Admin: Event dieser Lobby sofort werten (mit den bisherigen Rennen)')
+    new SlashCommandBuilder().setName('submit').setDescription('Admin: Tabelle sofort werten (ohne Korrekturfrist, mit den bisherigen Rennen)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    new SlashCommandBuilder().setName('closechannel').setDescription('Admin: Kanal einer beendeten Lobby sofort löschen')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
   ].map((c) => c.setDMPermission(false).toJSON());
 }
@@ -163,13 +165,23 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
       store.setMeta('races', n);
       return i.reply(`🔢 Neue Lobbys fahren ab jetzt **${n} Rennen** (laufende Lobbys bleiben, wie sie sind – dort im Kanal ändern).`);
     },
-    async finish(i) {
+    async submit(i) {
       if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');
       const ev = lobbyEvent(i);
       if (!ev) return eph(i, 'Nur in einer laufenden Ranked-Lobby.');
+      if (!ev.races.length) return eph(i, 'Noch kein Rennen gefahren – zum Abbrechen `/forceclose`.');
       await i.deferReply({ ephemeral: true });
       await events.serial(() => events.finalize(store.eventByChannel(i.channelId)));
       return i.editReply('Gewertet.');
+    },
+    async closechannel(i) {
+      if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');
+      const ev = store.eventByChannel(i.channelId);
+      if (!ev) return eph(i, 'Das ist kein Lobby-Kanal.');
+      if (!['done', 'cancelled'].includes(ev.status)) return eph(i, 'Die Lobby läuft noch – erst `/submit` oder `/forceclose`.');
+      await i.reply('🧹 Kanal wird gelöscht …');
+      ev.deleteAt = 0; store.saveEvent(ev);
+      await events.serial(() => events.tick());
     },
   };
 }

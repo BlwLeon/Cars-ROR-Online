@@ -234,7 +234,7 @@ class EventManager {
     }
     for (const row of this.store.q("SELECT data FROM events WHERE status IN ('done','cancelled') AND channel_id IS NOT NULL").all()) {
       const ev = JSON.parse(row.data);
-      if (ev.deleteAt && t >= ev.deleteAt) {
+      if (ev.deleteAt != null && t >= ev.deleteAt) {
         await this.io.remove(ev.channelId).catch(() => {});
         ev.channelId = null; this.save(ev);
       }

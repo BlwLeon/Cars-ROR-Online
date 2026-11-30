@@ -36,7 +36,8 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/mmr [spieler]` · `/leaderboard` · `/h2h a b` · `/track strecke` | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
-| `/finish` | Lobby: sofort mit den bisherigen Rennen werten | Admins |
+| `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
+| `/closechannel` | beendete Lobby: Kanal sofort löschen statt nach 60 Minuten | Admins |
 | `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |
 | `/editraceamount anzahl` | in einer Lobby: Rennanzahl nur dieser Lobby · sonst: Standard für neue Lobbys | Admins |
 
@@ -97,7 +98,7 @@ Applications kann weiterverwendet werden).
    npm start
    ```
    `config.json` und `.env` stehen in `.gitignore` – **Tokens nie committen oder teilen.**
-5. `/stop` und `/finish` sind standardmäßig nur für Mitglieder mit „Nachrichten verwalten“ sichtbar; unter
+5. Die Admin-Befehle (`/stop`, `/forcestart`, `/forceclose`, `/editraceamount`, `/submit`, `/closechannel`) sind standardmäßig nur für Mitglieder mit „Nachrichten verwalten“ sichtbar; unter
    *Servereinstellungen → Integrationen → Bot* lassen sie sich für eure Admin-Rollen freigeben. Zusätzlich prüft der
    Bot selbst: Administrator-Recht oder eine Rolle aus `adminRoles`.
 
