@@ -131,7 +131,7 @@ startet den Server (*Auch online anbieten* kann aus bleiben); alle anderen gehen
 den Server des Hosts (der Punkt unten links wird grün) und dann *Spielen* → **Raum beitreten**.
 
 Dann Strecke wählen und los! Der Host spielt auf demselben PC, auf dem der Server läuft. Der Server läuft, solange
-der Launcher offen ist – beim Schließen des Launchers wird er beendet. Der Knopf **Konsole** neben *Du hostest*
+der Launcher offen ist – beim Schließen des Launchers wird er beendet (sobald auch das Spiel zu ist). Der Knopf **Konsole** neben *Du hostest*
 zeigt, was der Server gerade macht.
 
 ## Netzwerk

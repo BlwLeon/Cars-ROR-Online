@@ -630,8 +630,14 @@ def _run():
         except TypeError:          # ältere pywebview-Version ohne storage_path/private_mode
             webview.start(debug="--debug" in sys.argv)
     finally:
-        # Der eigene Server läuft ohne Fenster -> mit dem Launcher beenden (sonst läuft er unsichtbar weiter)
+        # Eigener Server und Online-Weiterleiter hängen am Launcher-Prozess. Läuft das Spiel noch, bleiben beide
+        # (ohne Fenster) aktiv, bis melonDS geschlossen wird - sonst reißt das Schließen des Launchers mitten im
+        # Rennen die Verbindung ab (Mitspieler bzw. man selbst fliegt nach 8 s raus).
         try:
+            if melon.running() and (servers.host_running() or api._relay.running):
+                _step("Fenster zu, Spiel läuft noch - Server/Weiterleitung bleiben bis melonDS geschlossen wird")
+                while melon.running():
+                    time.sleep(1)
             servers.stop_host(); api._relay.stop()
         except Exception:
             pass

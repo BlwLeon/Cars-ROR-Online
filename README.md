@@ -124,7 +124,7 @@ network. The host starts the server (*Also offer online* can be unchecked); ever
 **Search** and selects the host's server (the dot at the bottom left turns green), then *Play* → **Join a room**.
 
 Then choose the track and go! The host plays on the same PC as the server. The server keeps running while the
-launcher is open – closing the launcher stops it. The **Console** button next to *You are hosting* shows what the
+launcher is open – closing the launcher stops it (once the game is closed too). The **Console** button next to *You are hosting* shows what the
 server is doing.
 
 ## Networking
