@@ -36,7 +36,8 @@ else
   for t in curl tar xz; do
     command -v $t >/dev/null || { sudo apt-get install -y -qq curl xz-utils || die "$t fehlt und apt klappt nicht."; break; }
   done
-  VER="$(curl -fsSL https://nodejs.org/dist/latest-v22.x/ | grep -o "node-v22\.[0-9.]*-linux-$NARCH\.tar\.xz" | head -1)"
+  curl -fsS -o /dev/null https://nodejs.org/dist/ || die "curl erreicht nodejs.org nicht (Fehler oben). Gleiches Problem wie bei apt?"
+  VER="$( (curl -fsSL https://nodejs.org/dist/latest-v22.x/ || true) | grep -o "node-v22\.[0-9.]*-linux-$NARCH\.tar\.xz" | head -1 || true)"
   [ -n "$VER" ] || die "Node-22-Paket für $NARCH nicht gefunden."
   echo "Lade $VER …"
   curl -fL --progress-bar "https://nodejs.org/dist/latest-v22.x/$VER" -o /tmp/node.tar.xz
