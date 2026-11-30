@@ -21,7 +21,7 @@ function setup() {
   players.forEach((p, i) => store.q('INSERT INTO links VALUES (?,?,?,?)').run(`AA:00:00:00:00:0${i + 1}`, p.discord_id, p.name, 0));
   return { store, io, em, log, players, adv: (ms) => { t += ms; }, setR: (v) => { r = v; } };
 }
-const race = (id, order) => ({ id, track: 2, variant: 0, laps: 3,
+const race = (id, order, pl) => ({ id, track: pl ? pl.track : 2, variant: pl ? pl.variant : 0, laps: 3,
   players: order.map((who, i) => ({ mac: `AA:00:00:00:00:0${'abcd'.indexOf(who) + 1}`, name: who, place: i + 1, dnf: false })) });
 
 test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', async () => {
@@ -32,11 +32,22 @@ test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', as
   for (const id of ['a', 'b', 'c']) await em.vote(ev.id, id, 'FFA');
   await em.vote(ev.id, 'd', '2v2');
   let e = store.eventByRc(ev.rc);
-  assert.strictEqual(e.format, 'FFA'); assert.strictEqual(e.host, 'b'); assert.strictEqual(e.status, 'hosting');
+  assert.strictEqual(e.format, 'FFA'); assert.strictEqual(e.status, 'trackvote'); assert.strictEqual(e.packages.length, 4);
+  for (const pk of e.packages) {
+    assert.strictEqual(pk.length, 8);
+    assert.strictEqual(pk.filter((x) => x.glitch).length, 4);
+    for (let k = 1; k < 8; k++) assert.notStrictEqual(pk[k].track, pk[k - 1].track, 'nie dieselbe Strecke direkt hintereinander');
+  }
+  for (const [id, n] of [['a', 2], ['b', 2], ['c', 1], ['d', 0]]) await em.votePackage(ev.id, id, n);
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.pkgChosen, 2); assert.deepStrictEqual(e.plan, e.packages[2]);
+  assert.strictEqual(e.host, 'b'); assert.strictEqual(e.status, 'hosting');
   await em.onRoom({ rc: ev.rc, code: '4821' });
   assert.strictEqual(store.eventByRc(ev.rc).status, 'running');
-  for (let i = 0; i < 8; i++) await em.onRace({ rc: ev.rc, race: race('r' + i, i === 3 ? ['b', 'a', 'c'] : ['a', 'b', 'c', 'd']) });
-  await em.onRace({ rc: ev.rc, race: race('r0', ['d', 'c', 'b', 'a']) });          // doppelt -> ignoriert
+  const wrong = e.plan[0].track === 9 ? 2 : 9;
+  assert.strictEqual(await em.onRace({ rc: ev.rc, race: { ...race('rx', ['a', 'b', 'c', 'd']), track: wrong, variant: null } }), null, 'falsche Strecke');
+  for (let i = 0; i < 8; i++) await em.onRace({ rc: ev.rc, race: race('r' + i, i === 3 ? ['b', 'a', 'c'] : ['a', 'b', 'c', 'd'], e.plan[i]) });
+  await em.onRace({ rc: ev.rc, race: race('r0', ['d', 'c', 'b', 'a'], e.plan[0]) });          // doppelt -> ignoriert
   e = store.eventByRc(ev.rc);
   assert.strictEqual(e.races.length, 8); assert.strictEqual(e.status, 'confirm');
   assert.deepStrictEqual(e.races[3].missing, ['d']);
@@ -72,6 +83,7 @@ test('2v2 bei Gleichstand per Zufall, Teams nach MMR, kein Host -> /ch', async (
   p2.forEach((p) => { p.can_host = false; });
   const ev2 = await em2.create(p2);
   for (const [id, v] of [['a', 'FFA'], ['b', '2v2'], ['c', 'FFA'], ['d', '2v2']]) await em2.vote(ev2.id, id, v);
+  for (const id of ['a', 'b', 'c', 'd']) await em2.votePackage(ev2.id, id, 1);
   e = s2.eventByRc(ev2.rc);
   assert.strictEqual(e.format, '2v2');
   assert.strictEqual(e.teams.a, e.teams.d);      // stärkster + schwächster zusammen
@@ -86,9 +98,12 @@ test('Abstimmung läuft ab, fehlendes Rennen manuell nachtragen, Abbruch', async
   await em.vote(ev.id, 'a', '2v2');
   adv(100000); await em.tick();
   let e = store.eventByRc(ev.rc);
-  assert.strictEqual(e.format, '2v2');
+  assert.strictEqual(e.format, '2v2'); assert.strictEqual(e.status, 'trackvote');
+  adv(100000); await em.tick();                          // niemand stimmt ab -> Zufall unter allen Paketen
+  e = store.eventByRc(ev.rc);
+  assert.ok(e.plan && e.plan.length === 8 && e.status === 'hosting');
   await em.onRoom({ rc: ev.rc, code: '1111' });
-  await em.onRace({ rc: ev.rc, race: race('x1', ['a', 'b', 'c', 'd']) });
+  await em.onRace({ rc: ev.rc, race: race('x1', ['a', 'b', 'c', 'd'], e.plan[0]) });
   e = store.eventByRc(ev.rc);
   for (const [who, pl] of [['c', 1], ['a', 2], ['d', 3], ['b', 4]]) {
     const r = await em.editTable(store.eventByRc(ev.rc), { by: 'z', isAdmin: true, raceNo: 2, target: who, place: pl });

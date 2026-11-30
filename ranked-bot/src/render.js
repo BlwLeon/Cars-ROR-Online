@@ -1,6 +1,7 @@
 // Nachrichten/Embeds als einfache Discord-API-Objekte (discord.js nimmt sie direkt an).
 const { standings, pointsFor } = require('./scoring');
 const { rankName } = require('./mmr');
+const { label } = require('./tracks');
 
 const COLOR = 0xe03a2f, GREEN = 0x2ecc71, GOLD = 0xf1c40f;
 const TRACKS = { 0: 'Autovia', 1: 'Tailfin Pass', 2: 'Radiator Springs Speedway', 3: 'Motoropolis',
@@ -41,6 +42,22 @@ function voteMessage(ev, cfg) {
   };
 }
 
+function planText(plan) { return plan.map((e, i) => `\`${String(i + 1).padStart(2)}\` ${label(e)}`).join('\n'); }
+
+function packageMessage(ev, cfg) {
+  const n = (i) => Object.values(ev.pkgVotes || {}).filter((v) => v === i).length;
+  const open = ev.status === 'trackvote';
+  return {
+    content: open ? `**Format: ${ev.format}**${ev.formatRandom ? ' (Gleichstand – Zufall 🎲)' : ''}\n🗺️ Welches Strecken-Paket wollt ihr fahren? ` +
+      `Abstimmung endet <t:${Math.floor(ev.trackDeadline / 1000)}:R>, bei Gleichstand entscheidet der Zufall.`
+      : `🗺️ **Gewählt: Paket ${ev.pkgChosen + 1}**${ev.pkgRandom ? ' (Gleichstand – Zufall 🎲)' : ''}`,
+    embeds: ev.packages.map((p, i) => ({ color: !open && i === ev.pkgChosen ? GREEN : COLOR,
+      title: `Paket ${i + 1}${open ? ` · ${n(i)} Stimme${n(i) === 1 ? '' : 'n'}` : (i === ev.pkgChosen ? ' ✅' : '')}`, description: planText(p) }))
+      .filter((_, i) => open || i === ev.pkgChosen),
+    components: open ? [{ type: 1, components: ev.packages.map((_, i) => ({ type: 2, style: 1, label: `Paket ${i + 1} (${n(i)})`, custom_id: `pkg:${ev.id}:${i}` })) }] : [],
+  };
+}
+
 function setupMessage(ev, cfg, randomPick) {
   const teamTxt = ev.teams ? '\n\n**Teams** (nach MMR ausgeglichen)\n' + ['A', 'B'].map((t) =>
     `Team ${t}: ${ev.lineup.filter((p) => ev.teams[p.id] === t).map((p) => p.name).join(' & ')}`).join('\n') : '';
@@ -48,7 +65,9 @@ function setupMessage(ev, cfg, randomPick) {
     ? `🏠 **Host: ${mention(ev.host)}**\n1. Launcher → *Server* → *Selbst hosten*: **Auch online anbieten** anhaken, bei **Ranked-Code** \`${ev.rc}\` eintragen → **Server starten**.\n` +
       '2. Sobald der Server online ist, poste ich hier den Raumcode. Alle treten damit bei (*Server → Online-Räume*), dann *Spielen → Raum beitreten*.'
     : '🏠 **Noch kein Host.** Wer mit seinem Netzwerk hosten kann, schreibt hier `/ch`.';
-  return { content: `**Format: ${ev.format}**${randomPick ? ' (Gleichstand – vom Zufall entschieden 🎲)' : ''}${teamTxt}\n\n${hostTxt}\n\n` +
+  const planTxt = ev.plan?.length ? `\n\n**Streckenplan** (Host wählt genau diese Strecken; falsche Strecken werden nicht gewertet, ` +
+    'Glitch/No-Glitch ist Spielregel)\n' + planText(ev.plan) : '';
+  return { content: `**Format: ${ev.format}**${randomPick ? ' (Gleichstand – vom Zufall entschieden 🎲)' : ''}${teamTxt}\n\n${hostTxt}${planTxt}\n\n` +
       `Gefahren werden **${ev.numRaces || cfg.ranked.races} Rennen**. Nach jedem Rennen poste ich die Tabelle.`,
     allowedMentions: { users: ev.host ? [ev.host] : [] } };
 }
@@ -62,7 +81,8 @@ function raceEmbed(ev, cfg, idx) {
   if (r.missing?.length) notes.push(`Nicht im Rennen (0 Punkte): ${r.missing.map((id) => ev.lineup.find((p) => p.id === id)?.name).join(', ')}`);
   if (r.unknown?.length) notes.push(`Nicht verknüpft/nicht im Lineup (ignoriert): ${r.unknown.join(', ')}`);
   if (r.edited) notes.push('✏️ manuell korrigiert');
-  return { color: COLOR, title: `🏁 Rennen ${idx + 1}/${ev.numRaces || cfg.ranked.races} · ${trackName(r)}`, description: lines.join('\n') +
+  const cat = ev.plan?.[idx] ? ` · ${ev.plan[idx].glitch ? '⚡ Glitch' : '🚫 No-Glitch'}` : '';
+  return { color: COLOR, title: `🏁 Rennen ${idx + 1}/${ev.numRaces || cfg.ranked.races} · ${trackName(r)}${cat}`, description: lines.join('\n') +
     (notes.length ? `\n\n*${notes.join('\n')}*` : '') };
 }
 
@@ -91,4 +111,4 @@ function leaderboardEmbed(rows, cfg, title = '🏆 Ranked-Rangliste') {
     timestamp: new Date().toISOString() };
 }
 
-module.exports = { COLOR, TRACKS, trackName, fmtCs, medal, mention, queueEmbed, voteMessage, setupMessage, raceEmbed, tableEmbed, finalEmbed, leaderboardEmbed };
+module.exports = { COLOR, TRACKS, trackName, fmtCs, medal, mention, queueEmbed, voteMessage, packageMessage, setupMessage, raceEmbed, tableEmbed, finalEmbed, leaderboardEmbed };

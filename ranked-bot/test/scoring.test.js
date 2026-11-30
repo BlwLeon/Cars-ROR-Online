@@ -59,3 +59,18 @@ test('MMR 2v2: Teammitglieder bekommen dieselbe Änderung', () => {
   assert.strictEqual(r.a.delta, r.d.delta);
   assert.strictEqual(r.b.delta, -r.a.delta);
 });
+
+const { makePlan, matchesPlan } = require('../src/tracks');
+test('Streckenplan: Wiederholungen begrenzt, Kategorie ausgeglichen, Prüfung', () => {
+  const pool = [{ track: 1, variant: 0, name: 'T1' }, { track: 9, variant: null, name: 'M' }, { track: 2, variant: null, name: 'S' }];
+  for (let k = 0; k < 50; k++) {
+    const p = makePlan(pool, 6, { maxRepeat: 2, glitchShare: 0.5 });
+    const c = {}; p.forEach((e) => { c[e.track] = (c[e.track] || 0) + 1; });
+    assert.ok(Object.values(c).every((n) => n <= 2));
+    assert.strictEqual(p.filter((e) => e.glitch).length, 3);
+  }
+  assert.ok(matchesPlan({ track: 1, variant: 0 }, { track: 1, variant: 0 }));
+  assert.ok(!matchesPlan({ track: 1, variant: 1 }, { track: 1, variant: 0 }));
+  assert.ok(matchesPlan({ track: 9, variant: 0 }, { track: 9, variant: null }));
+  assert.ok(!matchesPlan({ track: 2, variant: 0 }, { track: 9, variant: null }));
+});

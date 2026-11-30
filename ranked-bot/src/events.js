@@ -11,6 +11,7 @@
 const { ranksFromRace, setRank, finalPlacement, standings } = require('./scoring');
 const { computeMmr } = require('./mmr');
 const R = require('./render');
+const T = require('./tracks');
 
 const RC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -76,12 +77,55 @@ class EventManager {
       const s = [...ev.lineup].sort((a, b) => b.mmr - a.mmr || (this.rng() - 0.5));
       ev.teams = { [s[0].id]: 'A', [s[3].id]: 'A', [s[1].id]: 'B', [s[2].id]: 'B' };
     }
+    ev.formatRandom = random;
+    await this.io.edit(ev.channelId, ev.voteMsgId, R.voteMessage({ ...ev, status: 'x' }, this.cfg));
+    const pool = this.rc.trackPool || [];
+    if (pool.length && (this.rc.trackPackages ?? 4) > 1) {
+      // zweite Abstimmung: Streckenpakete (je nach Format andere Taktik, deshalb erst nach dem Format)
+      ev.packages = T.makePackages(pool, this.total(ev), this.rc.trackPackages ?? 4,
+        { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+      ev.pkgVotes = {};
+      ev.status = 'trackvote';
+      ev.trackDeadline = this.now() + this.rc.voteSeconds * 1000;
+      this.save(ev);
+      ev.pkgMsgId = await this.io.send(ev.channelId, R.packageMessage(ev, this.cfg));
+      this.save(ev);
+      return;
+    }
+    if (pool.length) ev.plan = T.makePlan(pool, this.total(ev), { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+    await this.startHosting(ev);
+  }
+
+  async votePackage(evId, userId, n) {
+    const ev = this.store.activeEvents().find((e) => e.id === evId);
+    if (!ev || ev.status !== 'trackvote') return { ok: false, msg: 'Die Abstimmung ist schon vorbei.' };
+    if (!ev.lineup.some((p) => p.id === userId)) return { ok: false, msg: 'Nur Spieler dieser Lobby dürfen abstimmen.' };
+    if (!(n >= 0 && n < ev.packages.length)) return { ok: false, msg: 'Unbekanntes Paket.' };
+    ev.pkgVotes[userId] = n;
+    this.save(ev);
+    if (Object.keys(ev.pkgVotes).length >= ev.lineup.length) await this.resolvePackages(ev);
+    else await this.io.edit(ev.channelId, ev.pkgMsgId, R.packageMessage(ev, this.cfg));
+    return { ok: true };
+  }
+
+  async resolvePackages(ev) {
+    if (ev.status !== 'trackvote') return;
+    const cnt = ev.packages.map((_, i) => Object.values(ev.pkgVotes).filter((v) => v === i).length);
+    const best = Math.max(...cnt);
+    const top = cnt.map((c, i) => (c === best ? i : -1)).filter((i) => i >= 0);
+    ev.pkgChosen = top[Math.floor(this.rng() * top.length)];
+    ev.pkgRandom = top.length > 1;
+    ev.plan = ev.packages[ev.pkgChosen];
+    await this.io.edit(ev.channelId, ev.pkgMsgId, R.packageMessage({ ...ev, status: 'x' }, this.cfg));
+    await this.startHosting(ev);
+  }
+
+  async startHosting(ev) {
     const hosts = ev.lineup.filter((p) => p.canHost);
     ev.host = hosts.length ? hosts[Math.floor(this.rng() * hosts.length)].id : null;
     ev.status = 'hosting';
     this.save(ev);
-    await this.io.edit(ev.channelId, ev.voteMsgId, R.voteMessage(ev, this.cfg));
-    await this.io.send(ev.channelId, R.setupMessage(ev, this.cfg, random));
+    await this.io.send(ev.channelId, R.setupMessage(ev, this.cfg, ev.formatRandom));
   }
 
   async volunteerHost(ev, userId) {
@@ -98,7 +142,7 @@ class EventManager {
   // ---------------- Meldungen der Lobby (Worker) ----------------
   async onRoom({ rc, code }) {
     const ev = this.store.eventByRc(String(rc || ''));
-    if (!ev || !['hosting', 'running', 'confirm'].includes(ev.status)) return;
+    if (!ev || !['voting', 'trackvote', 'hosting', 'running', 'confirm'].includes(ev.status)) return;
     if (ev.roomCode === code && ev.status !== 'hosting') return;     // schon bekannt (z. B. nach Neuverbindung des Bots)
     const again = !!ev.roomCode;
     ev.roomCode = code;
@@ -125,6 +169,13 @@ class EventManager {
     this.store.saveRace(race, ev.id, byMac);
     if (ev.status !== 'running' && ev.status !== 'hosting') return null;
     if (ev.races.some((r) => r.raceId === race.id) || ev.races.length >= this.total(ev)) return null;
+    const want = ev.plan?.[ev.races.length];
+    if (want && this.rc.enforceTracks !== false && !T.matchesPlan(race, want)) {
+      await this.io.send(ev.channelId, { content: `⚠️ **Falsche Strecke** – gefahren wurde ${R.trackName(race)}, laut Plan ist Rennen ` +
+        `${ev.races.length + 1} aber **${T.label(want)}**. Das Rennen wird nicht gewertet, bitte die richtige Strecke fahren.` +
+        `${ev.host ? ` (${R.mention(ev.host)})` : ''}`, allowedMentions: { users: ev.host ? [ev.host] : [] } });
+      return null;
+    }
     const res = ranksFromRace(race, byMac, ev.lineup.map((p) => p.id));
     if (res.counted < Math.min(2, ev.lineup.length)) {             // z. B. Testrunde mit Fremden
       await this.io.send(ev.channelId, { content: `ℹ️ Ein Rennen auf dem Server wurde nicht gewertet – weniger als 2 verknüpfte Spieler dieser Lobby dabei.` });
@@ -141,6 +192,10 @@ class EventManager {
     if (idx != null) await this.io.send(ev.channelId, { embeds: [R.raceEmbed(ev, this.cfg, idx)] });
     // Tabelle als neue Nachricht (bleibt unten im Kanal sichtbar); die alte wird zum Verlauf
     ev.tableMsgId = await this.io.send(ev.channelId, { embeds: [R.tableEmbed(ev, this.cfg)] });
+    const next = ev.plan?.[ev.races.length];
+    if (next && ev.races.length < this.total(ev)) {
+      await this.io.send(ev.channelId, { content: `➡️ **Nächstes Rennen (${ev.races.length + 1}/${this.total(ev)}): ${T.label(next)}**` });
+    }
     if (ev.races.length >= this.total(ev) && ev.status === 'running') {
       ev.status = 'confirm';
       ev.confirmDeadline = this.now() + this.rc.confirmMinutes * 60000;
@@ -161,7 +216,8 @@ class EventManager {
     }
     let added = false;
     if (raceNo === ev.races.length + 1) {     // Rennen wurde nicht erfasst (Server-Absturz o. ä.) -> manuell anlegen
-      ev.races.push({ raceId: `manual-${this.now()}`, track: null, ranks: Object.fromEntries(ev.lineup.map((p) => [p.id, 0])),
+      const pl = ev.plan?.[ev.races.length];
+      ev.races.push({ raceId: `manual-${this.now()}`, track: pl?.track ?? null, variant: pl?.variant ?? null, ranks: Object.fromEntries(ev.lineup.map((p) => [p.id, 0])),
         missing: [], unknown: [], manual: true, at: this.now() });
       added = true;
     }
@@ -178,9 +234,15 @@ class EventManager {
   }
 
   async setRaceCount(ev, n) {
-    if (!['voting', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'Dieses Event ist schon beendet.' };
+    if (!['voting', 'trackvote', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'Dieses Event ist schon beendet.' };
+    if (ev.status === 'trackvote') return { ok: false, msg: 'Bitte erst nach der Strecken-Abstimmung ändern.' };
     if (n < Math.max(1, ev.races.length)) return { ok: false, msg: `Es wurden schon ${ev.races.length} Rennen gefahren.` };
     ev.numRaces = n;
+    if (ev.plan) {           // Plan anpassen: kürzen oder zufällig verlängern
+      const pool = this.rc.trackPool || [];
+      if (ev.plan.length > n) ev.plan = ev.plan.slice(0, n);
+      else if (pool.length) ev.plan = ev.plan.concat(T.makePlan(pool, n - ev.plan.length, { maxRepeat: this.rc.maxTrackRepeat ?? 2, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng));
+    }
     if (ev.status === 'confirm' && ev.races.length < n) { ev.status = 'running'; ev.confirmDeadline = null; }
     this.save(ev);
     if (ev.races.length >= n && ev.status === 'running') await this.afterRaceChange(ev, null);
@@ -230,6 +292,7 @@ class EventManager {
     const t = this.now();
     for (const ev of this.store.activeEvents()) {
       if (ev.status === 'voting' && t >= ev.voteDeadline) await this.resolveVote(ev);
+      else if (ev.status === 'trackvote' && t >= ev.trackDeadline) await this.resolvePackages(ev);
       else if (ev.status === 'confirm' && t >= ev.confirmDeadline) await this.finalize(ev);
     }
     for (const row of this.store.q("SELECT data FROM events WHERE status IN ('done','cancelled') AND channel_id IS NOT NULL").all()) {

@@ -2,34 +2,84 @@
   "clientId": "DEINE_APPLICATION_ID",
   "guildId": "DEINE_SERVER_ID",
   "lobbyUrl": "https://rorm-lobby.jumboschreinerisduenn.workers.dev",
-
   "channels": {
     "queue": "queue-join",
     "lobbyCategory": "Ranked Lobbys",
     "results": "ranked-ergebnisse",
     "leaderboard": "rangliste"
   },
-  "adminRoles": ["Admin", "Moderator"],
-
+  "adminRoles": [
+    "Admin",
+    "Moderator"
+  ],
   "ranked": {
     "roomSize": 4,
     "races": 8,
-    "points": [15, 10, 6, 3],
+    "points": [
+      15,
+      10,
+      6,
+      3
+    ],
     "voteSeconds": 90,
     "confirmMinutes": 5,
     "deleteLobbyAfterMinutes": 60,
     "queueTimeoutMinutes": 60,
-    "linkCodeMinutes": 10
+    "linkCodeMinutes": 10,
+    "trackPackages": 4,
+    "glitchShare": 0.5,
+    "maxTrackRepeat": 2,
+    "enforceTracks": true,
+    "trackPool": [
+      { "track": 0, "variant": 0, "name": "Autovia 1" },
+      { "track": 1, "variant": 0, "name": "Tailfin Pass 1" },
+      { "track": 1, "variant": 1, "name": "Tailfin Pass 2" },
+      { "track": 1, "variant": 2, "name": "Tailfin Pass 3" },
+      { "track": 2, "variant": null, "name": "Radiator Springs Speedway" },
+      { "track": 3, "variant": 0, "name": "Motoropolis 1" },
+      { "track": 3, "variant": 1, "name": "Motoropolis 2" },
+      { "track": 4, "variant": 0, "name": "Ornament Valley 1" },
+      { "track": 4, "variant": 1, "name": "Ornament Valley 2" },
+      { "track": 4, "variant": 2, "name": "Ornament Valley 3" },
+      { "track": 5, "variant": 0, "name": "Santa Carburera 1" },
+      { "track": 5, "variant": 1, "name": "Santa Carburera 2" },
+      { "track": 6, "variant": 0, "name": "Radiator Springs 1" },
+      { "track": 6, "variant": 1, "name": "Radiator Springs 2" },
+      { "track": 9, "variant": null, "name": "Mine Shaft" }
+    ]
   },
-
-  "mmr": { "start": 1500, "k": 32, "kNew": 64, "newEvents": 5, "scale": 400, "marginWeight": 0.5, "floor": 0 },
+  "mmr": {
+    "start": 1500,
+    "k": 32,
+    "kNew": 64,
+    "newEvents": 5,
+    "scale": 400,
+    "marginWeight": 0.5,
+    "floor": 0
+  },
   "ranks": [
-    { "name": "🟫 Bronze", "min": 0 },
-    { "name": "⬜ Silber", "min": 1300 },
-    { "name": "🟨 Gold", "min": 1600 },
-    { "name": "🟦 Platin", "min": 1900 },
-    { "name": "💎 Diamant", "min": 2200 }
+    {
+      "name": "🟫 Bronze",
+      "min": 0
+    },
+    {
+      "name": "⬜ Silber",
+      "min": 1300
+    },
+    {
+      "name": "🟨 Gold",
+      "min": 1600
+    },
+    {
+      "name": "🟦 Platin",
+      "min": 1900
+    },
+    {
+      "name": "💎 Diamant",
+      "min": 2200
+    }
   ],
-
-  "export": { "publicJson": "data/public/leaderboard.json" }
+  "export": {
+    "publicJson": "data/public/leaderboard.json"
+  }
 }

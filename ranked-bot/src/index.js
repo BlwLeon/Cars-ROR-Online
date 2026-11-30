@@ -122,6 +122,11 @@ client.once(Events.ClientReady, async () => {
 client.on('interactionCreate', async (i) => {
   try {
     if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
+    if (i.isButton() && i.customId.startsWith('pkg:')) {
+      const [, id, n] = i.customId.split(':');
+      const r = await events.serial(() => events.votePackage(Number(id), i.user.id, Number(n)));
+      return i.reply({ content: r.ok ? `Deine Stimme: **Paket ${Number(n) + 1}**` : r.msg, ephemeral: true });
+    }
     if (i.isButton() && i.customId.startsWith('vote:')) {
       const [, id, fmt] = i.customId.split(':');
       const r = await events.serial(() => events.vote(Number(id), i.user.id, fmt));

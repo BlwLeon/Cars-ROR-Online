@@ -15,12 +15,19 @@ Zusammengeführt aus den beiden Community-Entwürfen (Queue-Bot `rorm-bot` und T
 4. **Abstimmung FFA / 2v2** per Knopf. Wenn alle abgestimmt haben oder die Zeit um ist, steht das Format fest.
    Gleichstand (auch 2:2) entscheidet der Zufall. Bei 2v2 bildet der Bot die Teams ausgeglichen nach MMR
    (Stärkster + Schwächster gegen die beiden mittleren).
-5. **Host:** zufällig unter den `/ch`-Spielern (gibt es keinen, kann sich jemand in der Lobby mit `/ch` melden).
+5. **Strecken-Pakete:** Nach dem Format erzeugt der Bot 4 zufällige Pakete – je ein kompletter Streckenplan für alle
+   Rennen, mit Kategorie pro Rennen (⚡ Glitch / 🚫 No-Glitch). Die Spieler stimmen ab (eigene Abstimmung, weil die
+   Taktik bei FFA und 2v2 verschieden ist), Gleichstand = Zufall. Pakete sind ausgewogen: keine Strecke zweimal direkt
+   hintereinander, jede Strecke(nvariante) höchstens zweimal, Glitch/No-Glitch halb/halb. Der Plan steht danach im
+   Kanal, vor jedem Rennen kommt „Nächstes Rennen: …“. **Fährt der Host eine andere Strecke, wird das Rennen nicht
+   gewertet** (Strecke und Variante meldet der Server mit). Glitch/No-Glitch kann der Bot nicht prüfen – das ist
+   Spielregel, Verstöße korrigieren Admins mit `/edittable`.
+6. **Host:** zufällig unter den `/ch`-Spielern (gibt es keinen, kann sich jemand in der Lobby mit `/ch` melden).
    Der Host startet im Launcher den Server mit *Auch online anbieten* und dem **Ranked-Code** aus dem Kanal.
    Sobald der Server online ist, postet der Bot den **Raumcode** – alle treten damit bei.
-6. **Rennen:** nach jedem Rennen schickt der Server des Hosts das Ergebnis (über den Lobby-Worker) an den Bot.
+7. **Rennen:** nach jedem Rennen schickt der Server des Hosts das Ergebnis (über den Lobby-Worker) an den Bot.
    Der Bot postet Platzierungen + Punkte und die Gesamttabelle. Gewertet werden nur verknüpfte Spieler der Lobby.
-7. **Nach 8 Rennen:** 5 Minuten Korrekturfrist (`/edittable`), dann Wertung: Endplatzierung, MMR, Ergebnis in
+8. **Nach 8 Rennen:** 5 Minuten Korrekturfrist (`/edittable`), dann Wertung: Endplatzierung, MMR, Ergebnis in
    `#ranked-ergebnisse`, Rangliste in `#rangliste` wird aktualisiert. Der Lobby-Kanal wird nach 60 Minuten gelöscht.
 
 Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Code neu starten, die Tabelle bleibt.
@@ -45,6 +52,13 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 neuen Platz hatte; war er nicht im Rennen (z. B. Verbindungsabbruch), wird er eingereiht und die anderen rutschen nach hinten.
 Wurde ein Rennen gar nicht erfasst (Server-Absturz), als `rennen` die nächste Nummer angeben – der Bot legt es an,
 dann die Plätze der Reihe nach setzen. Jede Änderung wird im Kanal protokolliert.
+
+## Streckenpool
+
+`config.json → ranked.trackPool`: alle Strecken/Varianten, aus denen gelost wird (`variant` = Variante − 1 wie im
+Server-Log, `null` = Strecke hat nur eine Variante). Weitere Einstellungen: `trackPackages` (Anzahl Pakete, 0/1 =
+ohne Abstimmung), `glitchShare` (Anteil Glitch-Rennen), `maxTrackRepeat`, `enforceTracks` (falsche Strecke nicht werten).
+Ohne `trackPool` wählt der Host frei wie bisher.
 
 ## Punkte und MMR
 
