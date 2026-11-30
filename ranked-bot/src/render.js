@@ -33,7 +33,7 @@ function voteMessage(ev, cfg) {
       `(<t:${Math.floor(ev.voteDeadline / 1000)}:R> endet die Abstimmung, bei Gleichstand entscheidet der Zufall).`,
     embeds: [{ color: COLOR, title: '🗳️ Format', description: ev.lineup.map((p) =>
       `${p.name} (${p.mmr} MMR) — ${ev.votes?.[p.id] ? `✅ ${ev.votes[p.id]}` : '…'}`).join('\n'),
-      footer: { text: `${cfg.ranked.races} Rennen · Punkte pro Platz ${cfg.ranked.points.join('/')}` } }],
+      footer: { text: `${ev.numRaces || cfg.ranked.races} Rennen · Punkte pro Platz ${cfg.ranked.points.join('/')}` } }],
     components: ev.status === 'voting' ? [{ type: 1, components: [
       { type: 2, style: 1, label: `FFA (${n('FFA')})`, custom_id: `vote:${ev.id}:FFA` },
       { type: 2, style: 1, label: `2v2 (${n('2v2')})`, custom_id: `vote:${ev.id}:2v2` }] }] : [],
@@ -49,7 +49,7 @@ function setupMessage(ev, cfg, randomPick) {
       '2. Sobald der Server online ist, poste ich hier den Raumcode. Alle treten damit bei (*Server → Online-Räume*), dann *Spielen → Raum beitreten*.'
     : '🏠 **Noch kein Host.** Wer mit seinem Netzwerk hosten kann, schreibt hier `/ch`.';
   return { content: `**Format: ${ev.format}**${randomPick ? ' (Gleichstand – vom Zufall entschieden 🎲)' : ''}${teamTxt}\n\n${hostTxt}\n\n` +
-      `Gefahren werden **${cfg.ranked.races} Rennen**. Nach jedem Rennen poste ich die Tabelle.`,
+      `Gefahren werden **${ev.numRaces || cfg.ranked.races} Rennen**. Nach jedem Rennen poste ich die Tabelle.`,
     allowedMentions: { users: ev.host ? [ev.host] : [] } };
 }
 
@@ -57,12 +57,12 @@ function raceEmbed(ev, cfg, idx) {
   const r = ev.races[idx], pts = cfg.ranked.points;
   const order = ev.lineup.map((p) => ({ p, rank: r.ranks[p.id] ?? 0 }))
     .sort((a, b) => (a.rank || 99) - (b.rank || 99));
-  const lines = order.map(({ p, rank }) => `${rank ? medal(rank) : '❌'} ${p.name} — **+${pointsFor(rank, pts)}**${ev.teams ? ` · Team ${ev.teams[p.id]}` : ''}`);
+  const lines = order.map(({ p, rank }) => `${rank ? medal(rank) : '❌'} ${p.name} — **+${pointsFor(rank, pts)}**${r.dnf?.includes(p.id) ? ' *(ausgezählt)*' : ''}${ev.teams ? ` · Team ${ev.teams[p.id]}` : ''}`);
   const notes = [];
-  if (r.missing?.length) notes.push(`Nicht im Rennen/DNF gewertet: ${r.missing.map((id) => ev.lineup.find((p) => p.id === id)?.name).join(', ')}`);
+  if (r.missing?.length) notes.push(`Nicht im Rennen (0 Punkte): ${r.missing.map((id) => ev.lineup.find((p) => p.id === id)?.name).join(', ')}`);
   if (r.unknown?.length) notes.push(`Nicht verknüpft/nicht im Lineup (ignoriert): ${r.unknown.join(', ')}`);
   if (r.edited) notes.push('✏️ manuell korrigiert');
-  return { color: COLOR, title: `🏁 Rennen ${idx + 1}/${cfg.ranked.races} · ${trackName(r)}`, description: lines.join('\n') +
+  return { color: COLOR, title: `🏁 Rennen ${idx + 1}/${ev.numRaces || cfg.ranked.races} · ${trackName(r)}`, description: lines.join('\n') +
     (notes.length ? `\n\n*${notes.join('\n')}*` : '') };
 }
 
@@ -73,7 +73,7 @@ function tableEmbed(ev, cfg) {
     ? teams.map((t, i) => `${medal(i + 1)} **Team ${t.team}** — **${t.total}**\n` + t.members.map((m) => ` ${m.name}: ${m.total}  (${pl(m)})`).join('\n')).join('\n\n')
     : rows.map((r, i) => `${medal(i + 1)} **${r.name}** — **${r.total}**  (${pl(r)})`).join('\n');
   return { color: GOLD, title: `📊 Tabelle Lobby ${ev.num} · ${ev.format}`, description: desc,
-    footer: { text: `Rennen ${ev.races.length}/${cfg.ranked.races} · Fehler? /edittable rennen spieler platz` } };
+    footer: { text: `Rennen ${ev.races.length}/${ev.numRaces || cfg.ranked.races} · Fehler? /edittable rennen spieler platz` } };
 }
 
 function finalEmbed(ev, cfg) {

@@ -6,12 +6,13 @@ const P = [15, 10, 6, 3];
 const lineup = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Chris' }, { id: 'd', name: 'Dora' }];
 const byMac = { 'AA:00:00:00:00:01': 'a', 'AA:00:00:00:00:02': 'b', 'AA:00:00:00:00:03': 'c', 'AA:00:00:00:00:04': 'd' };
 
-test('Rangfolge aus Serverrennen, DNF und Fremde', () => {
+test('Rangfolge aus Serverrennen: Ausgezählte behalten ihren Platz, Fremde zählen nicht', () => {
   const race = { players: [
     { mac: 'aa:00:00:00:00:03', place: 1 }, { mac: 'AA:00:00:00:00:01', place: 2 },
     { mac: 'FF:00:00:00:00:09', name: 'Gast', place: 3 }, { mac: 'AA:00:00:00:00:02', place: 4, dnf: true }] };
   const r = ranksFromRace(race, byMac, lineup.map((p) => p.id));
-  assert.deepStrictEqual(r.ranks, { a: 2, b: 0, c: 1, d: 0 });
+  assert.deepStrictEqual(r.ranks, { a: 2, b: 3, c: 1, d: 0 });
+  assert.deepStrictEqual(r.dnf, ['b']);
   assert.deepStrictEqual(r.unknown, ['Gast']);
   assert.deepStrictEqual(r.missing, ['d']);
 });

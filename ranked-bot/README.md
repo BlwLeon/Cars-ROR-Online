@@ -37,15 +37,18 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/finish` | Lobby: sofort mit den bisherigen Rennen werten | Admins |
+| `/forceclose [lobby]` | Lobby sofort beenden, **ohne** MMR; Kanal wird nach 1 Minute gelöscht (auch von außerhalb mit Nummer) | Admins |
+| `/editraceamount anzahl` | in einer Lobby: Rennanzahl nur dieser Lobby · sonst: Standard für neue Lobbys | Admins |
 
-**`/edittable`:** `platz` 1–4, oder 0 = DNF/nicht dabei. War der Fahrer im Ziel, tauscht er mit dem, der den
-Platz hatte; war er DNF (z. B. Verbindungsabbruch), wird er eingereiht und die anderen rutschen nach hinten.
+**`/edittable`:** `platz` 1–4, oder 0 = gar nicht im Rennen. Hatte der Fahrer einen Platz, tauscht er mit dem, der den
+neuen Platz hatte; war er nicht im Rennen (z. B. Verbindungsabbruch), wird er eingereiht und die anderen rutschen nach hinten.
 Wurde ein Rennen gar nicht erfasst (Server-Absturz), als `rennen` die nächste Nummer angeben – der Bot legt es an,
 dann die Plätze der Reihe nach setzen. Jede Änderung wird im Kanal protokolliert.
 
 ## Punkte und MMR
 
-**Punkte pro Rennen:** 15 / 10 / 6 / 3 (Platz 1–4), DNF oder nicht dabei = 0 (`config.json → ranked.points`).
+**Punkte pro Rennen:** 15 / 10 / 6 / 3 (Platz 1–4, `config.json → ranked.points`). Ausgezählte (DNF) bekommen die Punkte
+des Platzes, auf dem das Spiel sie gewertet hat; wer gar nicht im Rennen war (Verbindung verloren), bekommt 0.
 Platzierungen werden unter den Lobby-Spielern neu durchgezählt (Fremde im Raum zählen nicht).
 
 **Endplatzierung:** nach Gesamtpunkten (2v2: Teampunkte), gleiche Punkte = gleicher Platz.

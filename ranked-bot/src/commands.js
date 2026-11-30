@@ -13,9 +13,9 @@ function definitions(cfg) {
     new SlashCommandBuilder().setName('d').setDescription('Die Ranked-Queue verlassen'),
     new SlashCommandBuilder().setName('table').setDescription('Aktuelle Tabelle dieser Lobby anzeigen'),
     new SlashCommandBuilder().setName('edittable').setDescription('Tabelle korrigieren (falscher Platz, Verbindungsabbruch, fehlendes Rennen)')
-      .addIntegerOption((o) => o.setName('rennen').setDescription('Nummer des Rennens (nicht erfasstes Rennen: nächste Nummer)').setRequired(true).setMinValue(1).setMaxValue(cfg.ranked.races))
+      .addIntegerOption((o) => o.setName('rennen').setDescription('Nummer des Rennens (nicht erfasstes Rennen: nächste Nummer)').setRequired(true).setMinValue(1).setMaxValue(30))
       .addUserOption((o) => o.setName('spieler').setDescription('Welcher Fahrer').setRequired(true))
-      .addIntegerOption((o) => o.setName('platz').setDescription('Richtiger Platz (0 = DNF / nicht dabei)').setRequired(true).setMinValue(0).setMaxValue(cfg.ranked.roomSize)),
+      .addIntegerOption((o) => o.setName('platz').setDescription('Richtiger Platz (0 = gar nicht im Rennen, z. B. Verbindung verloren)').setRequired(true).setMinValue(0).setMaxValue(cfg.ranked.roomSize)),
     new SlashCommandBuilder().setName('mmr').setDescription('MMR und Statistik eines Spielers')
       .addUserOption((o) => o.setName('spieler').setDescription('Spieler (leer = du)')),
     new SlashCommandBuilder().setName('leaderboard').setDescription('Ranked-Rangliste'),
@@ -27,6 +27,12 @@ function definitions(cfg) {
     new SlashCommandBuilder().setName('stop').setDescription('Admin: Queue leeren bzw. das Event dieser Lobby abbrechen (ohne Wertung)')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
     new SlashCommandBuilder().setName('forcestart').setDescription('Admin: Lobby sofort mit den Spielern in der Queue starten (mind. 2)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    new SlashCommandBuilder().setName('forceclose').setDescription('Admin: Ranked-Runde sofort beenden, ohne MMR-Wertung (Kanal wird gelöscht)')
+      .addIntegerOption((o) => o.setName('lobby').setDescription('Nummer der Lobby (leer = dieser Kanal)').setMinValue(1))
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    new SlashCommandBuilder().setName('editraceamount').setDescription('Admin: Anzahl der Rennen ändern (in einer Lobby: nur diese, sonst für neue Lobbys)')
+      .addIntegerOption((o) => o.setName('anzahl').setDescription('Rennen pro Event').setRequired(true).setMinValue(1).setMaxValue(30))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
     new SlashCommandBuilder().setName('finish').setDescription('Admin: Event dieser Lobby sofort werten (mit den bisherigen Rennen)')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
@@ -137,6 +143,25 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
       await i.reply({ content: `▶️ ${name(i)} startet die Lobby mit ${Math.min(n, cfg.ranked.roomSize)} Spielern` +
         `${n < 4 ? ' (2v2 geht nur zu viert – es wird FFA)' : ''}.` });
       await startLobby(true);
+    },
+    async forceclose(i) {
+      if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');
+      const num = i.options.getInteger('lobby');
+      const ev = num ? store.activeEvents().find((e) => e.num === num) : lobbyEvent(i);
+      if (!ev) return eph(i, num ? `Lobby ${num} läuft nicht (mehr).` : 'Hier läuft keine Lobby – Nummer angeben: `/forceclose lobby:1`.');
+      await i.reply({ content: `🛑 Lobby ${ev.num} wird ohne Wertung beendet.`, ephemeral: ev.channelId !== i.channelId });
+      await events.serial(() => events.cancel(store.eventByRc(ev.rc), `von ${name(i)} beendet`, 1));
+    },
+    async editraceamount(i) {
+      if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');
+      const n = i.options.getInteger('anzahl');
+      const ev = lobbyEvent(i);
+      if (ev) {
+        const r = await events.serial(() => events.setRaceCount(store.eventByChannel(i.channelId), n));
+        return r.ok ? i.reply(`🔢 Lobby ${ev.num}: jetzt **${n} Rennen**.`) : eph(i, r.msg);
+      }
+      store.setMeta('races', n);
+      return i.reply(`🔢 Neue Lobbys fahren ab jetzt **${n} Rennen** (laufende Lobbys bleiben, wie sie sind – dort im Kanal ändern).`);
     },
     async finish(i) {
       if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');

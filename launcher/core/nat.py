@@ -193,7 +193,10 @@ class ClientRelay:
         while self.running:
             try:
                 rd, _, _ = select.select([self.local, self.out], [], [], 1.0)
-            except (OSError, ValueError):
+            except (OSError, ValueError) as e:
+                if self.running:
+                    self.log(f"Lobby: Weiterleiter beendet ({e!r}) - wird beim nächsten Spielstart neu verbunden")
+                    self.running = False
                 break
             for s in rd:
                 try:

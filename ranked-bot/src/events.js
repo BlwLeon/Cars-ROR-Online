@@ -22,6 +22,9 @@ class EventManager {
   serial(fn) { const p = this.busy.then(fn, fn); this.busy = p.catch((e) => console.error('[event]', e)); return p; }
   save(ev) { this.store.saveEvent(ev); }
   get rc() { return this.cfg.ranked; }
+  /** Standard-Rennanzahl für neue Lobbys (per /editraceamount änderbar, sonst config.json) */
+  defaultRaces() { return Number(this.store.getMeta('races')) || this.rc.races; }
+  total(ev) { return ev.numRaces || this.rc.races; }
 
   newRc() {
     let rc;
@@ -39,7 +42,7 @@ class EventManager {
       const pl = this.store.ensurePlayer(p.discord_id ?? p.id, p.name, this.cfg.mmr.start);
       return { id: pl.discord_id, name: p.name, canHost: !!(p.can_host ?? p.canHost), mmr: pl.mmr };
     });
-    const ev = this.store.createEvent({ rc: this.newRc(), num, status: 'voting', lineup, votes: {}, races: [],
+    const ev = this.store.createEvent({ rc: this.newRc(), num, status: 'voting', lineup, votes: {}, races: [], numRaces: this.defaultRaces(),
       format: null, teams: null, host: null, roomCode: null, createdAt: this.now(),
       voteDeadline: this.now() + this.rc.voteSeconds * 1000 });
     ev.channelId = await this.io.createLobby(num, lineup);
@@ -121,7 +124,7 @@ class EventManager {
     for (const p of ev.lineup) for (const mac of this.store.macsOf(p.id)) byMac[mac] = p.id;
     this.store.saveRace(race, ev.id, byMac);
     if (ev.status !== 'running' && ev.status !== 'hosting') return null;
-    if (ev.races.some((r) => r.raceId === race.id) || ev.races.length >= this.rc.races) return null;
+    if (ev.races.some((r) => r.raceId === race.id) || ev.races.length >= this.total(ev)) return null;
     const res = ranksFromRace(race, byMac, ev.lineup.map((p) => p.id));
     if (res.counted < Math.min(2, ev.lineup.length)) {             // z. B. Testrunde mit Fremden
       await this.io.send(ev.channelId, { content: `ℹ️ Ein Rennen auf dem Server wurde nicht gewertet – weniger als 2 verknüpfte Spieler dieser Lobby dabei.` });
@@ -129,7 +132,7 @@ class EventManager {
     }
     ev.status = 'running';
     ev.races.push({ raceId: race.id, track: race.track, variant: race.variant, laps: race.laps, ranks: res.ranks,
-      missing: res.missing, unknown: res.unknown, at: this.now() });
+      missing: res.missing, dnf: res.dnf, unknown: res.unknown, at: this.now() });
     await this.afterRaceChange(ev, ev.races.length - 1);
     return ev;
   }
@@ -138,7 +141,7 @@ class EventManager {
     if (idx != null) await this.io.send(ev.channelId, { embeds: [R.raceEmbed(ev, this.cfg, idx)] });
     // Tabelle als neue Nachricht (bleibt unten im Kanal sichtbar); die alte wird zum Verlauf
     ev.tableMsgId = await this.io.send(ev.channelId, { embeds: [R.tableEmbed(ev, this.cfg)] });
-    if (ev.races.length >= this.rc.races && ev.status === 'running') {
+    if (ev.races.length >= this.total(ev) && ev.status === 'running') {
       ev.status = 'confirm';
       ev.confirmDeadline = this.now() + this.rc.confirmMinutes * 60000;
       await this.io.send(ev.channelId, { content: `🏁 **Das war das letzte Rennen!** Stimmt etwas in der Tabelle nicht, jetzt mit ` +
@@ -153,8 +156,8 @@ class EventManager {
     if (!isAdmin && !ev.lineup.some((p) => p.id === by)) return { ok: false, msg: 'Nur Spieler dieser Lobby oder Admins.' };
     if (!ev.lineup.some((p) => p.id === target)) return { ok: false, msg: 'Dieser Spieler ist nicht in der Lobby.' };
     if (place < 0 || place > ev.lineup.length) return { ok: false, msg: `Platz 1–${ev.lineup.length}, oder 0 für DNF/nicht dabei.` };
-    if (raceNo < 1 || raceNo > ev.races.length + 1 || raceNo > this.rc.races) {
-      return { ok: false, msg: `Rennen 1–${Math.min(ev.races.length + 1, this.rc.races)} (ein neues, nicht erfasstes Rennen = ${ev.races.length + 1}).` };
+    if (raceNo < 1 || raceNo > ev.races.length + 1 || raceNo > this.total(ev)) {
+      return { ok: false, msg: `Rennen 1–${Math.min(ev.races.length + 1, this.total(ev))} (ein neues, nicht erfasstes Rennen = ${ev.races.length + 1}).` };
     }
     let added = false;
     if (raceNo === ev.races.length + 1) {     // Rennen wurde nicht erfasst (Server-Absturz o. ä.) -> manuell anlegen
@@ -171,6 +174,16 @@ class EventManager {
       `**${name}** ${old || 'DNF'} → **${place || 'DNF'}**.`, allowedMentions: { users: [] } });
     if (ev.status === 'running' || ev.status === 'hosting') ev.status = 'running';
     await this.afterRaceChange(ev, raceNo - 1);
+    return { ok: true };
+  }
+
+  async setRaceCount(ev, n) {
+    if (!['voting', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'Dieses Event ist schon beendet.' };
+    if (n < Math.max(1, ev.races.length)) return { ok: false, msg: `Es wurden schon ${ev.races.length} Rennen gefahren.` };
+    ev.numRaces = n;
+    if (ev.status === 'confirm' && ev.races.length < n) { ev.status = 'running'; ev.confirmDeadline = null; }
+    this.save(ev);
+    if (ev.races.length >= n && ev.status === 'running') await this.afterRaceChange(ev, null);
     return { ok: true };
   }
 
@@ -201,11 +214,11 @@ class EventManager {
     await this.io.refreshLeaderboard();
   }
 
-  async cancel(ev, why = '') {
+  async cancel(ev, why = '', deleteAfterMin = null) {
     if (['done', 'cancelled'].includes(ev.status)) return;
     ev.status = 'cancelled';
     ev.finishedAt = this.now();
-    ev.deleteAt = this.now() + Math.min(10, this.rc.deleteLobbyAfterMinutes) * 60000;
+    ev.deleteAt = this.now() + (deleteAfterMin ?? Math.min(10, this.rc.deleteLobbyAfterMinutes)) * 60000;
     this.save(ev);
     await this.io.send(ev.channelId, { content: `🛑 **Event abgebrochen**${why ? ` (${why})` : ''} – es wird nichts gewertet. ` +
       `Der Kanal wird <t:${Math.floor(ev.deleteAt / 1000)}:R> gelöscht.` });

@@ -1,7 +1,8 @@
 // Punkte und Tabellen eines Ranked-Events – reine Logik ohne Discord.
 //
 // Ein Rennen wird als Rangfolge der Lineup-Spieler gespeichert: race.ranks = { <discordId>: 1..4 | 0 }.
-// 0 = nicht im Ziel / nicht dabei (DNF, Verbindung verloren) -> 0 Punkte.
+// Ausgezählte (DNF) bekommen den Platz, auf dem der Server sie gewertet hat (hinter allen im Ziel) und dessen
+// Punkte – wie im Spiel. 0 = gar nicht im Rennen (Verbindung verloren, nicht beigetreten) -> 0 Punkte.
 
 /** Rangfolge der Lineup-Spieler aus einem Server-Rennen. byMac: MAC -> discordId (nur Lineup-Spieler). */
 function ranksFromRace(race, byMac, lineupIds) {
@@ -16,9 +17,9 @@ function ranksFromRace(race, byMac, lineupIds) {
   rows.sort((a, b) => (a.dnf - b.dnf) || (a.place - b.place));
   const ranks = Object.fromEntries(lineupIds.map((id) => [id, 0]));
   let n = 0;
-  for (const r of rows) if (!r.dnf) ranks[r.id] = ++n;
+  for (const r of rows) ranks[r.id] = ++n;            // Server-Reihenfolge, Ausgezählte schon hinten
   const missing = lineupIds.filter((id) => !rows.some((r) => r.id === id));
-  return { ranks, unknown, missing, counted: rows.length };
+  return { ranks, unknown, missing, dnf: rows.filter((r) => r.dnf).map((r) => r.id), counted: rows.length };
 }
 
 const pointsFor = (rank, points) => (rank > 0 ? points[rank - 1] ?? 0 : 0);
