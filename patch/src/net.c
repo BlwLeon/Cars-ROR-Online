@@ -329,7 +329,7 @@ static void restore_header(void) {
 u32 crash_frame(void) { return g_dbg.frame; }
 u16 hook_pad_read(void) {
     u16 k = G_PAD_READ();
-    crash_install();
+    crash_install(); { void stack_paint(void); stack_paint(); }
     g_crumb = 0x10; restore_header();
     g_dbg.frame++;
     g_crumb = 0x11; net_tick();

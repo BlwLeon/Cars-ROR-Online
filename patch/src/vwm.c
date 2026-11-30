@@ -569,11 +569,13 @@ void vwm_tick(void) {
         }
         if (g_v.welcomed && (now % 15) == 0) {
             // Ping + Zustand für das Server-Log: [u32 Zeit][rtt][D][u32 Warte-Frames][u32 Uhr-Halte][Takt/4][D-Wachstum][DMA]
-            u8 p[17]; wr32(p, now); p[4] = (u8)(g_v.last_rtt > 255 ? 255 : g_v.last_rtt);
+            u8 p[20]; wr32(p, now); p[4] = (u8)(g_v.last_rtt > 255 ? 255 : g_v.last_rtt);
             p[5] = (u8)ds_D; wr32(p + 6, g_v.ds_wait); wr32(p + 10, g_v.clk_hold);
             p[14] = (u8)(clk_ratio >> 2 > 255 ? 255 : clk_ratio >> 2); p[15] = (u8)g_v.ds_grow;
             p[16] = (u8)g_v.wm_dma;                      // R16D: DMA-Kanal der WLAN-Bibliothek
-            unrel_add(M_PING, p, 17);
+            { u32 stack_free_irq(void), stack_free_sys(void);   // R16D: nie benutzter Stack (Bytes) seit Start
+              wr16(p + 17, (u16)stack_free_irq()); p[19] = (u8)(stack_free_sys() / 64 > 255 ? 255 : stack_free_sys() / 64); }
+            unrel_add(M_PING, p, 20);
         }
     }
     // ausstehendes WM_Initialize beantworten

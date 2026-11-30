@@ -79,3 +79,32 @@ static void on_exception(u32 ctxp, u32 arg) {
 void crash_install(void) {
     if (!EXC_DEBUGGER) { EXC_USER_ARG = 0; EXC_USER_HANDLER = (u32)on_exception; }
 }
+
+// ---- Stack-Messung (Diagnose) ----
+// DTCM 0x027C0000: Daten bis 0x027C0EC0, darüber der Hauptstack (System-Modus) bis 0x027C3B80,
+// darüber 1 KB IRQ-Stack (0x027C3B80..0x027C3F80), dann 64 B Supervisor-Stack (crt0 0x02000818..).
+// Einmal mit Muster füllen, dann regelmäßig nachsehen, wie tief das Muster überschrieben wurde.
+#define IRQ_LO 0x027C3B80u
+#define IRQ_HI 0x027C3F40u
+#define SYS_LO 0x027C0EC0u
+#define PAT_I  0xA5A5A5A5u
+#define PAT_S  0x5A5A5A5Au
+static u8 painted;
+// Prüfwerte des NitroSDK-Stackwächters (OS_CheckStack) nie überschreiben
+static int magic(u32 v) { return v == 0xFDDB597Du || v == 0x7BF9DD5Bu || v == 0x597DFBD9u; }
+static u32 sys_hi;
+void stack_paint(void) {
+    if (painted) return;
+    u32 sp; __asm__ volatile("mov %0, sp" : "=r"(sp));
+    u32 o = G_OS_DISABLE_IRQ();
+    for (u32 p = IRQ_LO; p < IRQ_HI; p += 4) if (!magic(*(volatile u32 *)p)) *(volatile u32 *)p = PAT_I;
+    if (sp > SYS_LO + 0x400 && sp <= IRQ_LO) {
+        sys_hi = sp - 0x200;
+        for (u32 p = SYS_LO; p < sys_hi; p += 4) if (!magic(*(volatile u32 *)p)) *(volatile u32 *)p = PAT_S;
+    }
+    G_OS_RESTORE_IRQ(o);
+    painted = 1;
+}
+// freie (nie benutzte) Bytes am unteren Ende des IRQ- bzw. Hauptstacks seit dem Füllen
+u32 stack_free_irq(void) { u32 p = IRQ_LO; while (p < IRQ_HI && (*(volatile u32 *)p == PAT_I || magic(*(volatile u32 *)p))) p += 4; return painted ? p - IRQ_LO : 0xFFFF; }
+u32 stack_free_sys(void) { if (!sys_hi) return 0xFFFF; u32 p = SYS_LO; while (p < sys_hi && (*(volatile u32 *)p == PAT_S || magic(*(volatile u32 *)p))) p += 4; return p - SYS_LO; }
