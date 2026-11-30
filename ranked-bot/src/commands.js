@@ -26,12 +26,14 @@ function definitions(cfg) {
       .addIntegerOption((o) => o.setName('strecke').setDescription('Strecke').setRequired(true).addChoices(...TRACK_CHOICES)),
     new SlashCommandBuilder().setName('stop').setDescription('Admin: Queue leeren bzw. das Event dieser Lobby abbrechen (ohne Wertung)')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+    new SlashCommandBuilder().setName('forcestart').setDescription('Admin: Lobby sofort mit den Spielern in der Queue starten (mind. 2)')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
     new SlashCommandBuilder().setName('finish').setDescription('Admin: Event dieser Lobby sofort werten (mit den bisherigen Rennen)')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
   ].map((c) => c.setDMPermission(false).toJSON());
 }
 
-function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged }) {
+function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby }) {
   const name = (i) => i.member?.displayName ?? i.user.globalName ?? i.user.username;
   const eph = (i, content) => i.reply({ content, ephemeral: true });
   const lobbyEvent = (i) => {
@@ -126,6 +128,15 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
       if (!ev) return eph(i, 'Hier gibt es weder Queue noch laufende Lobby.');
       await events.serial(() => events.cancel(store.eventByChannel(i.channelId), `von ${name(i)}`));
       return eph(i, 'Event abgebrochen.');
+    },
+    async forcestart(i) {
+      if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');
+      if (!isQueueChannel(i.channel)) return eph(i, `Nur in #${cfg.channels.queue}.`);
+      const n = store.queue().length;
+      if (n < 2) return eph(i, `Für einen Start braucht es mindestens 2 Spieler in der Queue (gerade ${n}).`);
+      await i.reply({ content: `▶️ ${name(i)} startet die Lobby mit ${Math.min(n, cfg.ranked.roomSize)} Spielern` +
+        `${n < 4 ? ' (2v2 geht nur zu viert – es wird FFA)' : ''}.` });
+      await startLobby(true);
     },
     async finish(i) {
       if (!isAdmin(i.member)) return eph(i, 'Nur für Admins.');

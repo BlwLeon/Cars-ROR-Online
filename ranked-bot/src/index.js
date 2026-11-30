@@ -89,11 +89,11 @@ const io = {
 
 const events = new EventManager({ store, io, cfg });
 
-// Queue: sobald genug Spieler da sind, die ersten N in eine neue Lobby
-async function queueChanged() {
+// Queue: sobald genug Spieler da sind, die ersten N in eine neue Lobby (/forcestart: ab 2 Spielern sofort)
+async function startLobby(force = false) {
   return events.serial(async () => {
     const q = store.queue();
-    if (q.length < cfg.ranked.roomSize) return;
+    if (q.length < (force ? 2 : cfg.ranked.roomSize)) return;
     const lineup = q.slice(0, cfg.ranked.roomSize);
     for (const p of lineup) store.queueRemove(p.discord_id);
     const ev = await events.create(lineup);
@@ -101,8 +101,9 @@ async function queueChanged() {
       embeds: [R.queueEmbed(store.queue(), cfg.ranked.roomSize)], allowedMentions: { users: lineup.map((p) => p.discord_id) } });
   });
 }
+const queueChanged = () => startLobby(false);
 
-const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged });
+const handlers = makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChanged, startLobby });
 
 client.once(Events.ClientReady, async () => {
   guild = await client.guilds.fetch(cfg.guildId);

@@ -35,6 +35,7 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/edittable rennen spieler platz` | Lobby | Spieler der Lobby, Admins |
 | `/mmr [spieler]` · `/leaderboard` · `/h2h a b` · `/track strecke` | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
+| `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/finish` | Lobby: sofort mit den bisherigen Rennen werten | Admins |
 
 **`/edittable`:** `platz` 1–4, oder 0 = DNF/nicht dabei. War der Fahrer im Ziel, tauscht er mit dem, der den
