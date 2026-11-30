@@ -1,0 +1,14 @@
+{
+  "name": "rorm-ranked-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ranked-Modus für Race-O-Rama Online: Queue, Lobby-Kanäle, FFA/2v2-Abstimmung, Punktetabelle, MMR (Discord-Bot)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file=.env --no-warnings=ExperimentalWarning src/index.js",
+    "test": "node --test --no-warnings=ExperimentalWarning"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "discord.js": "^14.16.0" },
+  "license": "GPL-3.0"
+}

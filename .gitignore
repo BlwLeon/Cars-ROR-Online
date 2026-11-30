@@ -35,3 +35,5 @@ launcher/build-mac/
 launcher/dist-mac/
 launcher/release-mac/
 launcher/melonDS-mac/
+lobby-worker/.dev.vars
+lobby-worker/.wrangler/

@@ -22,6 +22,8 @@ ap.add_argument("--logdir", default=None, help="Ordner für server_log.txt / ser
 ap.add_argument("--spike", type=float, default=0, help="WLAN-Aussetzer: so viele pro Minute und Spieler (je 0,2-1,5 s alles verzögert)")
 ap.add_argument("--show-ips", action="store_true", help="Konsole zeigt IP-Adressen und MACs (Log-Datei enthält sie immer)")
 ap.add_argument("--lobby", default=None, help="Online-Lobby (https://...workers.dev): Raum ohne VPN anbieten")
+ap.add_argument("--ranked", default=None, metavar="CODE",
+                help="Ranked-Code vom Discord-Bot: Rennergebnisse gehen über die Lobby an den Bot (braucht --lobby)")
 ap.add_argument("--private", action="store_true", help="mit --lobby: nicht in der öffentlichen Liste, nur per Raumcode")
 ARGS = ap.parse_args()
 PORT = ARGS.port
@@ -268,6 +270,8 @@ def race_tick(now):
                 rc["entry_fix"] = fix; fix(rc)
                 r.last_race = rc
                 races.append(e); del races[:-500]
+                if ARGS.ranked:     # Ergebnis nach der Nachfrist (späte Zielmeldungen) an den Ranked-Bot
+                    ranked_due.append((now + RANKED_GRACE, e))
                 log(f"Raum {r.id}: Rennen beendet ({int(dur)} s, " + ", ".join(
                     f"{names.get(bytes.fromhex(p['mac'].replace(':', ''))) or p['mac']} Platz {p['place'] or '-'}" for p in e["players"]) + ")")
             if PORTF: PORTF.write(f"{now:.3f} r{r.id} RACE END {dur:.1f}s\n")
@@ -319,6 +323,7 @@ def lobby_write_status():
     try:
         with open(os.path.join(_HERE, "lobby_status.json"), "w", encoding="utf-8") as f:
             json.dump({"code": lobby_state["code"], "status": lobby_state["status"], "public": not ARGS.private,
+                       "ranked": lobby_state.get("ranked"),
                        "addr": lobby_state["public"], "time": time.time()}, f)
     except OSError: pass
 class MiniWS:
@@ -370,6 +375,20 @@ class MiniWS:
         try: self.s.close()
         except OSError: pass
 lobby_ws = [None]
+# ---- Ranked: Rennergebnisse über die Lobby an den Discord-Bot ----
+RANKED_GRACE = 16.0      # s nach Rennende warten: Zielmeldungen später Fahrer werden noch nachgetragen (entry_fix)
+ranked_due = []          # (fällig, Rennen)
+ranked_n = [0]
+def ranked_payload(e):
+    ranked_n[0] += 1
+    pl = []
+    for p in e["players"]:
+        mb = bytes.fromhex(p["mac"].replace(":", ""))
+        pl.append({"mac": p["mac"], "name": names.get(mb) or "", "place": p.get("place"), "time_cs": p.get("time_cs"),
+                   "dnf": bool(p.get("dnf")), "best_cs": p.get("best_cs"), "laps_cs": p.get("laps_cs") or []})
+    return {"t": "race", "race": {"id": f"{SERVER_SID}-{ranked_n[0]}", "track": e.get("track"), "variant": e.get("variant"),
+                                  "laps": e.get("laps"), "duration": e.get("duration"), "time": e.get("time"),
+                                  "server": SERVER_NAME, "mod": MOD_VER, "players": pl}}
 def lobby_players(n):
     lobby_state["players"] = n          # wird vom Lobby-Thread gesendet (SSL-Socket nur aus einem Thread)
 def punch(addr):
@@ -405,6 +424,8 @@ def lobby_thread():
             ws.s.settimeout(3)
             last_stun = last_ping = time.time(); sent_n = None
             while True:
+                while lobby_state["code"] and lobby_state.get("out"):
+                    ws.send(lobby_state["out"][0]); lobby_state["out"].pop(0)
                 if lobby_state["code"] and lobby_state.get("players") is not None and lobby_state["players"] != sent_n:
                     sent_n = lobby_state["players"]; ws.send(json.dumps({"t": "players", "n": sent_n}))
                 try:
@@ -426,6 +447,11 @@ def lobby_thread():
                 if m.get("t") == "room":
                     lobby_state["code"] = m.get("code"); lobby_state["status"] = "online"; lobby_write_status()
                     log(f"Lobby: Raum online - Code {m.get('code')} ({'nur per Code' if ARGS.private else 'öffentlich gelistet'})")
+                    if ARGS.ranked:
+                        ws.send(json.dumps({"t": "ranked", "rc": ARGS.ranked.strip().upper()}))
+                elif m.get("t") == "ranked_ok":
+                    lobby_state["ranked"] = m.get("rc"); lobby_write_status()
+                    log(f"Ranked: verbunden mit Event {m.get('rc')} - Ergebnisse gehen an den Discord-Bot")
                 elif m.get("t") == "join":
                     a = (str(m.get("ip")), int(m.get("port", 0)))
                     log(f"Lobby: {m.get('name') or 'Spieler'} tritt bei von {a[0]}:{a[1]} - öffne Verbindung")
@@ -706,6 +732,8 @@ except Exception:
     log("Tailscale-Abfrage fehlgeschlagen")
 if SIM: log(f"SIMULATION aktiv: +{ARGS.lag:.0f} ms Ping, +-{ARGS.jitter:.0f} ms Schwankung, {ARGS.loss:.1f} % Verlust je Richtung"
             + (f", {ARGS.spike:.0f} WLAN-Aussetzer/min je Spieler" if ARGS.spike else ""))
+if ARGS.ranked and not ARGS.lobby:
+    log("Ranked-Code braucht --lobby (Online-Raum) - wird ignoriert"); ARGS.ranked = None
 if ARGS.lobby:
     lobby_write_status()
     threading.Thread(target=lobby_thread, daemon=True, name="lobby").start()
@@ -740,6 +768,10 @@ while True:
             send_dgram(b'CR' + bytes([PROTO_VER, 0]) + struct.pack('<HHH', 0, 0, 0) + struct.pack('<BBHHH', M_RESET, 0, 0, 2, c.id), addr)
             continue
         flush(c)
+    while ranked_due and ranked_due[0][0] <= now:
+        _, e = ranked_due.pop(0)
+        lobby_state.setdefault("out", []).append(json.dumps(ranked_payload(e)))
+        log(f"Ranked: Rennergebnis an den Bot ({len(e['players'])} Fahrer)")
     if ARGS.lobby:
         n_pl = len(clients)
         if n_pl != last_players: last_players = n_pl; lobby_players(n_pl)

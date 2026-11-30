@@ -15,7 +15,8 @@ DEFAULTS = {
     "predict": True,                 # Gegner-Autos vorausberechnen (weniger Hinterherhängen bei Ping)
     "unlock_all": True,
     "lobby_url": "",                 # leer = Standard-Lobby (core/nat.py LOBBY_DEFAULT)
-    "lobby_private": False,          # eigener Raum nur per Code, nicht in der Liste
+    "lobby_private": False,
+    "discord_user": "",              # mit diesem Discord-Konto verknüpft (Ranked, /link im Discord)          # eigener Raum nur per Code, nicht in der Liste
     "intro_seen": False,             # "Erste Schritte" wurde schon gezeigt              # eigenes Online-Profil mit allem freigeschaltet benutzen                # im Spiel automatisch zu Host/Beitreten springen                      # "" = beim ersten Start fragen
 }
 

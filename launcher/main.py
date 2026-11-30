@@ -113,7 +113,7 @@ class Api:
                 "mac": s["mac"], "melon": os.path.exists(paths.MELON_EXE), "playing": melon.running(),
                 "hosting": servers.host_running(), "pad": pad.available(), "pad_error": pad.ERROR, "crash": crash,
                 "lobby": bool(self._lobby_url()), "lobby_private": s.get("lobby_private", False),
-                "lobby_host": servers.lobby_status(), "lobby_room": s["server"].get("lobby"),
+                "lobby_host": servers.lobby_status(), "discord_user": s.get("discord_user", ""), "lobby_room": s["server"].get("lobby"),
                 "srv_online": self.srv_info is not None, "srv_checked": self.srv_checked > 0,
                 "srv_players": (self.srv_info or {}).get("players"), "srv_ping": (self.srv_info or {}).get("ping_ms")}
 
@@ -226,11 +226,33 @@ class Api:
         settings.save(self.s)
         return self.s["lobby_private"]
 
-    def host(self, name, online=False):
+    def link_discord(self, code):
+        """Ranked: Launcher mit dem Discord-Konto verknüpfen (Code von /link im Discord)."""
+        code = "".join(ch for ch in str(code).upper() if ch.isalnum())[:8]
+        if len(code) < 4:
+            return {"ok": False, "msg": T("link_err_code")}
+        if not self._lobby_url():
+            return {"ok": False, "msg": T("lobby_none")}
+        try:
+            r = nat.link(self._lobby_url(), code, self.s["mac"].upper(), self._driver_name())
+        except Exception as e:
+            return {"ok": False, "msg": T("lobby_unreachable", e=e)}
+        if not r.get("ok"):
+            err = r.get("error", "")
+            key = {"bot offline": "link_err_offline", "timeout": "link_err_offline"}.get(err, "link_err_bad")
+            return {"ok": False, "msg": T(key, e=err)}
+        self.s["discord_user"] = r.get("user", "")
+        settings.save(self.s)
+        return {"ok": True, "user": self.s["discord_user"]}
+
+    def host(self, name, online=False, ranked=""):
         self.s["server_name"] = name
         settings.save(self.s)
         lobby = self._lobby_url() if online else None
-        servers.start_host(name, lobby, self.s.get("lobby_private", False))
+        rc = "".join(ch for ch in str(ranked or "").upper() if ch.isalnum())[:8]
+        if rc and len(rc) < 4:
+            return {"ok": False, "msg": T("ranked_err_code")}
+        servers.start_host(name, lobby, self.s.get("lobby_private", False), rc if lobby else None)
         time.sleep(0.8)
         ip = servers.tailscale_ip()
         if not self.s["server"]["address"] or self.s["server"]["address"] in ("", "127.0.0.1"):

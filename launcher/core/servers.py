@@ -147,7 +147,7 @@ def open_console_window():
     return True
 
 
-def start_host(name, lobby=None, private=False):
+def start_host(name, lobby=None, private=False, ranked=None):
     """Startet den Server im Hintergrund (ohne eigenes Fenster) - die Konsole zeigt der Launcher.
     lobby: URL der Online-Lobby -> Raum wird ohne VPN über Raumcode/Liste angeboten."""
     global _host, _host_lobby, _host_started
@@ -157,6 +157,8 @@ def start_host(name, lobby=None, private=False):
     _host_lobby, _host_started = bool(lobby), time.time()
     if lobby:
         args += ["--lobby", lobby] + (["--private"] if private else [])
+        if ranked:
+            args += ["--ranked", ranked]
     if paths.MAC and paths.FROZEN:
         # macOS: der Launcher startet sich selbst als Server (im Hintergrund, Log in Application Support/server)
         cmd = [sys.executable, "--server"] + args + ["--logdir", paths.SERVER_LOG_DIR]

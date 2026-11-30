@@ -1,0 +1,103 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { Store } = require('../src/store');
+const { EventManager } = require('../src/events');
+const cfg = require('../config.example.json');
+
+function setup() {
+  const store = new Store(':memory:');
+  const log = [];
+  let t = 1_000_000, n = 0;
+  const io = {
+    createLobby: async (num) => { log.push(['create', num]); return 'ch' + num; },
+    send: async (ch, p) => { log.push(['send', ch, p]); return 'm' + (++n); },
+    edit: async (ch, id, p) => { log.push(['edit', ch, id, p]); },
+    lock: async (ch) => log.push(['lock', ch]), remove: async (ch) => log.push(['remove', ch]),
+    results: async (p) => log.push(['results', p]), refreshLeaderboard: async () => log.push(['lb']),
+  };
+  let r = 0.3;
+  const em = new EventManager({ store, io, cfg, rng: () => r, now: () => t });
+  const players = ['a', 'b', 'c', 'd'].map((id, i) => ({ discord_id: id, name: id.toUpperCase(), can_host: i === 1 }));
+  players.forEach((p, i) => store.q('INSERT INTO links VALUES (?,?,?,?)').run(`AA:00:00:00:00:0${i + 1}`, p.discord_id, p.name, 0));
+  return { store, io, em, log, players, adv: (ms) => { t += ms; }, setR: (v) => { r = v; } };
+}
+const race = (id, order) => ({ id, track: 2, variant: 0, laps: 3,
+  players: order.map((who, i) => ({ mac: `AA:00:00:00:00:0${'abcd'.indexOf(who) + 1}`, name: who, place: i + 1, dnf: false })) });
+
+test('kompletter Ablauf FFA: Vote, Host, Raum, 8 Rennen, Korrektur, Wertung', async () => {
+  const { store, em, log, players, adv } = setup();
+  const ev = await em.create(players);
+  assert.strictEqual(ev.status, 'voting');
+  assert.strictEqual((await em.vote(ev.id, 'x', 'FFA')).ok, false);
+  for (const id of ['a', 'b', 'c']) await em.vote(ev.id, id, 'FFA');
+  await em.vote(ev.id, 'd', '2v2');
+  let e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.format, 'FFA'); assert.strictEqual(e.host, 'b'); assert.strictEqual(e.status, 'hosting');
+  await em.onRoom({ rc: ev.rc, code: '4821' });
+  assert.strictEqual(store.eventByRc(ev.rc).status, 'running');
+  for (let i = 0; i < 8; i++) await em.onRace({ rc: ev.rc, race: race('r' + i, i === 3 ? ['b', 'a', 'c'] : ['a', 'b', 'c', 'd']) });
+  await em.onRace({ rc: ev.rc, race: race('r0', ['d', 'c', 'b', 'a']) });          // doppelt -> ignoriert
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.races.length, 8); assert.strictEqual(e.status, 'confirm');
+  assert.deepStrictEqual(e.races[3].missing, ['d']);
+  const r = await em.editTable(e, { by: 'd', isAdmin: false, raceNo: 4, target: 'd', place: 1 });
+  assert.ok(r.ok);
+  e = store.eventByRc(ev.rc);
+  assert.deepStrictEqual(e.races[3].ranks, { a: 3, b: 2, c: 4, d: 1 });     // d auf 1, b->2, a->3 ... (Tausch + Lücken)
+  adv(10 * 60000); await em.tick();
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.status, 'done');
+  assert.strictEqual(e.result[0].id, 'a');
+  const sum = e.result.reduce((s, x) => s + x.delta, 0);
+  assert.ok(Math.abs(sum) <= 3, 'MMR ~ Nullsumme ' + sum);
+  assert.ok(store.player('a').mmr > 1500 && store.player('d').mmr < 1500);
+  assert.ok(log.some((l) => l[0] === 'results'));
+  adv(61 * 60000); await em.tick();
+  assert.ok(log.some((l) => l[0] === 'remove' && l[1] === 'ch1'));
+});
+
+test('2v2 bei Gleichstand per Zufall, Teams nach MMR, kein Host -> /ch', async () => {
+  const { store, em, players } = setup();
+  players.forEach((p) => { p.can_host = false; });
+  store.ensurePlayer('a', 'A', 1500); store.q("UPDATE players SET mmr=1800 WHERE discord_id='a'").run();
+  store.ensurePlayer('d', 'D', 1500); store.q("UPDATE players SET mmr=1200 WHERE discord_id='d'").run();
+  const ev = await em.create(players);
+  for (const [id, v] of [['a', 'FFA'], ['b', '2v2'], ['c', 'FFA'], ['d', '2v2']]) await em.vote(ev.id, id, v);
+  let e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.format, 'FFA');      // rng 0.3 < 0.5 -> FFA
+  const { em: em2, store: s2, players: p2, setR } = setup();
+  setR(0.7);
+  s2.ensurePlayer('a', 'A', 1500); s2.q("UPDATE players SET mmr=1800 WHERE discord_id='a'").run();
+  s2.ensurePlayer('d', 'D', 1500); s2.q("UPDATE players SET mmr=1200 WHERE discord_id='d'").run();
+  p2.forEach((p) => { p.can_host = false; });
+  const ev2 = await em2.create(p2);
+  for (const [id, v] of [['a', 'FFA'], ['b', '2v2'], ['c', 'FFA'], ['d', '2v2']]) await em2.vote(ev2.id, id, v);
+  e = s2.eventByRc(ev2.rc);
+  assert.strictEqual(e.format, '2v2');
+  assert.strictEqual(e.teams.a, e.teams.d);      // stärkster + schwächster zusammen
+  assert.strictEqual(e.host, null);
+  assert.ok((await em2.volunteerHost(e, 'c')).ok);
+  assert.strictEqual(s2.eventByRc(ev2.rc).host, 'c');
+});
+
+test('Abstimmung läuft ab, fehlendes Rennen manuell nachtragen, Abbruch', async () => {
+  const { store, em, players, adv } = setup();
+  const ev = await em.create(players);
+  await em.vote(ev.id, 'a', '2v2');
+  adv(100000); await em.tick();
+  let e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.format, '2v2');
+  await em.onRoom({ rc: ev.rc, code: '1111' });
+  await em.onRace({ rc: ev.rc, race: race('x1', ['a', 'b', 'c', 'd']) });
+  e = store.eventByRc(ev.rc);
+  for (const [who, pl] of [['c', 1], ['a', 2], ['d', 3], ['b', 4]]) {
+    const r = await em.editTable(store.eventByRc(ev.rc), { by: 'z', isAdmin: true, raceNo: 2, target: who, place: pl });
+    assert.ok(r.ok, r.msg);
+  }
+  e = store.eventByRc(ev.rc);
+  assert.strictEqual(e.races.length, 2);
+  assert.deepStrictEqual(e.races[1].ranks, { a: 2, b: 4, c: 1, d: 3 });
+  await em.cancel(e, 'Test');
+  assert.strictEqual(store.eventByRc(ev.rc).status, 'cancelled');
+  assert.strictEqual(store.player('a').events, 0);
+});

@@ -57,6 +57,15 @@ Offset 16: Server-IP (4) + Port (2) · 56: Auto-Navigation (0 aus, 1 Menü, 2 Ho
 * Grenzen: Hosten über Mobilfunk (CGNAT) geht nicht, Beitreten schon. Kein Relay-Rückfall (Worker können kein UDP).
 * Mac-App: TLS braucht das mitgelieferte `certifi` (gepacktes Python kennt die System-Zertifikate nicht).
 
+## Ranked (Discord-Bot, Community-Projekt)
+
+Ordner `ranked-bot/` (Node.js), Anleitung in `ranked-bot/README.md`. Ablauf: `/link` (Code im Launcher unter
+*Profil → Discord*) → Queue `/c` `/ch` `/d` → Lobby-Kanal, Abstimmung FFA/2v2 → Host startet den Server mit
+**Ranked-Code** (`server.py --ranked CODE`, im Launcher Feld unter *Selbst hosten*) → der Server schickt nach jedem
+Rennen (16 s Nachfrist für späte Zielmeldungen) das Ergebnis über die Lobby-Verbindung → Worker → Bot → Tabelle,
+nach 8 Rennen MMR. Punkte 15/10/6/3. Test ohne Discord: `cd ranked-bot && npm test`.
+Worker braucht dafür das Secret `BOT_SECRET` (siehe `lobby-worker/README.md`).
+
 ## Vorausberechnung der Gegner (Beta 6)
 
 Format des 20-Byte-Fahrzeugblocks und die Funktionen im Spiel: `docs/RE_NOTES.md`, Abschnitt M3.

@@ -124,6 +124,12 @@ def rooms(lobby, ver):
     return _http(lobby.rstrip("/") + "/rooms?ver=" + urllib.request.quote(ver)).get("rooms", [])
 
 
+def link(lobby, code, mac, name):
+    """Ranked: Launcher (MAC = Online-ID) mit dem Discord-Konto verknüpfen. Code kommt per /link vom Bot.
+    -> {"ok": True, "user": "<Discord-Name>"} oder {"ok": False, "error": ...}"""
+    return _http(lobby.rstrip("/") + "/link", {"code": code, "mac": mac, "name": name}, timeout=12)
+
+
 # ---------------- Client-Weiterleiter ----------------
 class ClientRelay:
     """melonDS <-> 127.0.0.1:RELAY_PORT <-> (durchbohrt) <-> Host-Server."""

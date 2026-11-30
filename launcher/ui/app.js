@@ -153,7 +153,7 @@ $("#btnManual").onclick = async () => {
   toast(r.online === false ? t("srv_applied_off") : t("srv_applied"), r.online === false); refresh();
 };
 $("#btnHost").onclick = async () => {
-  const r = await api.host($("#hostNameIn").value.trim(), ST.lobby && $("#hostOnline").checked);
+  const r = await api.host($("#hostNameIn").value.trim(), ST.lobby && $("#hostOnline").checked, $("#hostRanked").value.trim());
   if (r.tailscale_ip) $("#hostInfo").innerHTML = t("host_running_ts", { ip: esc(r.tailscale_ip) });
   else $("#hostInfo").textContent = t("host_running_nots");
   if (r.addrs && r.addrs.length) $("#hostInfo").innerHTML += "<br>" + t("host_addrs", { list: r.addrs.map(x => "<b>" + esc(x.ip) + "</b>" + (x.name ? " (" + esc(x.name) + ")" : "")).join(", ") });
@@ -167,7 +167,7 @@ function showLobbyHost() {
   if (!el) return;
   el.className = "msg info" + (ST.hosting && L ? " on" : "");
   if (!ST.hosting || !L) return;
-  el.innerHTML = L.code ? t(L.public ? "lob_host_code" : "lob_host_code_priv", { c: esc(L.code) })
+  el.innerHTML = L.code ? t(L.public ? "lob_host_code" : "lob_host_code_priv", { c: esc(L.code) }) + (L.ranked ? "<br>" + t("lob_host_ranked", { c: esc(L.ranked) }) : "")
     : L.status === "verbinde" ? t("lob_host_wait") : t("lob_host_err", { e: esc(L.status || "?") });
 }
 function roomRow(r, i) {
@@ -364,6 +364,16 @@ async function loadProfile() {
   if (document.activeElement !== inp) inp.value = p.driver || "";
   inp.oninput = () => { inp.value = inp.value.replace(/[^A-Za-z0-9]/g, "").slice(0, p.name_max); };
   if (p.error) msg($("#profErr"), p.error, "bad"); else $("#profErr").className = "msg";
+  $("#linkState").innerHTML = ST.discord_user ? t("prof_linked", { u: esc(ST.discord_user) }) : esc(t("prof_notlinked"));
+  $("#btnLink").onclick = async () => {
+    const b = $("#btnLink"); b.disabled = true;
+    try {
+      const r = await api.link_discord($("#linkCode").value);
+      if (!r.ok) return toast(r.msg, true);
+      ST.discord_user = r.user; $("#linkCode").value = "";
+      $("#linkState").innerHTML = t("prof_linked", { u: esc(r.user) }); toast(t("prof_link_ok", { u: r.user }));
+    } finally { b.disabled = false; }
+  };
   $("#btnDriver").onclick = async () => {
     const r = await api.set_driver_name(inp.value);
     toast(r.ok ? t("prof_saved") : r.msg, !r.ok); if (r.ok) loadDriver();
@@ -477,6 +487,7 @@ const MOCK = (() => {
     set_name: async () => ({ ok: true }), set_driver_name: async () => ({ ok: true }), open_folder: async () => true, set_lang: async l => (P.state.lang = l, l), set_auto_nav: async v => v, set_predict: async v => v,
     host_console: async o => ({ text: o ? "" : "[13:02:11] Cars Race-O-Rama Online Server lauscht auf UDP-Port 27015  (Strg+C beendet)\n[13:02:12] Lobby: Raum online - Code 4821 (öffentlich gelistet)\n[13:02:40] Neuer Spieler TestB (#2)\n[13:02:42] TestB (#2) tritt Raum 1 bei (aid 1)\n", offset: 300, running: true }),
     host_console_window: async () => true,
+    link_discord: async c => (c.length >= 4 ? { ok: true, user: "marlo" } : { ok: false, msg: "Code?" }),
     pad_list: async () => ({ pads: [{ id: 0, name: "Xbox Wireless Controller" }], pad_ok: true, pad_error: "" }), set_unlock_all: async v => v, set_intro_seen: async () => true,
   };
 })();

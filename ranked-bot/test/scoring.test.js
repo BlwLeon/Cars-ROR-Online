@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { ranksFromRace, standings, setRank, finalPlacement } = require('../src/scoring');
+const { computeMmr } = require('../src/mmr');
+const P = [15, 10, 6, 3];
+const lineup = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Chris' }, { id: 'd', name: 'Dora' }];
+const byMac = { 'AA:00:00:00:00:01': 'a', 'AA:00:00:00:00:02': 'b', 'AA:00:00:00:00:03': 'c', 'AA:00:00:00:00:04': 'd' };
+
+test('Rangfolge aus Serverrennen, DNF und Fremde', () => {
+  const race = { players: [
+    { mac: 'aa:00:00:00:00:03', place: 1 }, { mac: 'AA:00:00:00:00:01', place: 2 },
+    { mac: 'FF:00:00:00:00:09', name: 'Gast', place: 3 }, { mac: 'AA:00:00:00:00:02', place: 4, dnf: true }] };
+  const r = ranksFromRace(race, byMac, lineup.map((p) => p.id));
+  assert.deepStrictEqual(r.ranks, { a: 2, b: 0, c: 1, d: 0 });
+  assert.deepStrictEqual(r.unknown, ['Gast']);
+  assert.deepStrictEqual(r.missing, ['d']);
+});
+
+test('Tabelle FFA und 2v2', () => {
+  const ev = { lineup, format: 'FFA', races: [{ ranks: { a: 1, b: 2, c: 3, d: 4 } }, { ranks: { a: 2, b: 1, c: 4, d: 0 } }] };
+  const s = standings(ev, P);
+  assert.deepStrictEqual(s.rows.map((r) => [r.id, r.total]), [['a', 25], ['b', 25], ['c', 9], ['d', 3]]);
+  ev.format = '2v2'; ev.teams = { a: 'A', d: 'A', b: 'B', c: 'B' };
+  const t = standings(ev, P).teams;
+  assert.deepStrictEqual(t.map((x) => [x.team, x.total]), [['B', 34], ['A', 28]]);
+});
+
+test('edittable tauscht Plätze und schließt Lücken', () => {
+  const race = { ranks: { a: 1, b: 2, c: 3, d: 4 } };
+  setRank(race, 'd', 1);
+  assert.deepStrictEqual(race.ranks, { a: 4, b: 2, c: 3, d: 1 });
+  setRank(race, 'b', 0);
+  assert.deepStrictEqual(race.ranks, { a: 3, b: 0, c: 2, d: 1 });
+});
+
+test('Endplatzierung mit Gleichstand', () => {
+  const ev = { lineup, format: 'FFA', races: [{ ranks: { a: 1, b: 2, c: 3, d: 4 } }, { ranks: { a: 2, b: 1, c: 4, d: 3 } }] };
+  assert.deepStrictEqual(finalPlacement(ev, P).map((u) => [u.key, u.place]), [['a', 1], ['b', 1], ['c', 3], ['d', 3]]);
+});
+
+test('MMR: Nullsumme bei gleichem K, Favorit gewinnt weniger', () => {
+  const units = [{ key: 'a', total: 100, ids: ['a'] }, { key: 'b', total: 80, ids: ['b'] }, { key: 'c', total: 60, ids: ['c'] }, { key: 'd', total: 40, ids: ['d'] }];
+  const pl = { a: { mmr: 1500, events: 10 }, b: { mmr: 1500, events: 10 }, c: { mmr: 1500, events: 10 }, d: { mmr: 1500, events: 10 } };
+  const r = computeMmr(units, pl, {}, 96);
+  const sum = Object.values(r).reduce((s, x) => s + x.delta, 0);
+  assert.ok(Math.abs(sum) <= 2, 'Summe ' + sum);
+  assert.ok(r.a.delta > r.b.delta && r.b.delta > 0 && r.c.delta < 0 && r.d.delta < r.c.delta);
+  const fav = computeMmr(units, { ...pl, a: { mmr: 2000, events: 10 } }, {}, 96);
+  assert.ok(fav.a.delta < r.a.delta, 'Favorit bekommt weniger');
+  const newbie = computeMmr(units, { ...pl, a: { mmr: 1500, events: 0 } }, {}, 96);
+  assert.ok(newbie.a.delta > r.a.delta, 'neue Spieler pendeln schneller ein');
+});
+
+test('MMR 2v2: Teammitglieder bekommen dieselbe Änderung', () => {
+  const units = [{ key: 'A', total: 120, ids: ['a', 'd'] }, { key: 'B', total: 100, ids: ['b', 'c'] }];
+  const pl = Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, { mmr: 1500, events: 10 }]));
+  const r = computeMmr(units, pl, {}, 192);
+  assert.strictEqual(r.a.delta, r.d.delta);
+  assert.strictEqual(r.b.delta, -r.a.delta);
+});
