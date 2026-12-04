@@ -93,7 +93,7 @@ test('Streckenpakete ohne doppelte Varianten (solange der Pool reicht)', () => {
   assert.strictEqual(makePlan(pool, 30, { maxRepeat: 1 }, rng).length, 30);   // mehr Rennen als Varianten geht trotzdem
 });
 
-test('Strecken ohne Glitch werden nie als Glitch gelost und ohne Kategorie angezeigt', () => {
+test('Strecken ohne Glitch werden nie als Glitch gelost (immer No-Glitch)', () => {
   const { makePlan, label } = require('../src/tracks');
   const pool = require('../config.example.json').ranked.trackPool;
   assert.deepStrictEqual(pool.filter((t) => t.noGlitch).map((t) => t.name).sort(),
@@ -101,7 +101,7 @@ test('Strecken ohne Glitch werden nie als Glitch gelost und ohne Kategorie angez
   let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 300; k++) {
     const plan = makePlan(pool, 8, { maxRepeat: 1, glitchShare: 0.5 }, rng);
-    for (const e of plan) if (e.noGlitch) { assert.strictEqual(e.glitch, false); assert.strictEqual(label(e), e.name); }
+    for (const e of plan) if (e.noGlitch) { assert.strictEqual(e.glitch, false); assert.strictEqual(label(e), `${e.name} · 🚫 No-Glitch`); }
     assert.strictEqual(plan.filter((e) => e.glitch).length, 4);       // Anteil bleibt (genug Strecken mit Glitch)
   }
   const only = makePlan(pool.filter((t) => t.noGlitch), 4, { glitchShare: 0.5 }, rng);

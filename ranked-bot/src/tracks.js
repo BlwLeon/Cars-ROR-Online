@@ -2,7 +2,7 @@
 // for the event), the players vote, the host drives the plan.
 // Rules: each track variant at most `maxRepeat` times (default 1 = no duplicates; raised automatically only if the
 // event has more races than the pool has variants), never the same track twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
-// Varianten ohne Glitch-Abkürzung (`noGlitch: true` im Pool) werden nie als Glitch gelost und ohne Kategorie angezeigt.
+// Varianten ohne Glitch-Abkürzung (`noGlitch: true` im Pool) werden nie als Glitch gelost (immer No-Glitch).
 
 /** pool: [{ track, variant, name, noGlitch? }]  -> [{ track, variant, name, glitch, noGlitch? }] mit n Rennen */
 function makePlan(pool, n, opts = {}, rng = Math.random) {
@@ -51,7 +51,7 @@ function matchesPlan(race, entry) {
   return entry.variant == null || race.variant == null || Number(race.variant) === Number(entry.variant);
 }
 
-const category = (e) => (e.noGlitch ? '' : e.glitch ? '⚡ Glitch' : '🚫 No-Glitch');
-const label = (e) => (category(e) ? `${e.name} · ${category(e)}` : e.name);
+const category = (e) => (e.glitch && !e.noGlitch ? '⚡ Glitch' : '🚫 No-Glitch');
+const label = (e) => `${e.name} · ${category(e)}`;
 
 module.exports = { makePlan, makePackages, matchesPlan, label, category };
