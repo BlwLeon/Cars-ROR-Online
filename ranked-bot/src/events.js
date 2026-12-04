@@ -86,7 +86,7 @@ class EventManager {
     if (pool.length && (this.rc.trackPackages ?? 4) > 1) {
       // second vote: track packages (strategy depends on the format, so it comes after it)
       ev.packages = T.makePackages(pool, this.total(ev), this.rc.trackPackages ?? 4,
-        { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+        { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5, format: ev.format }, this.rng);
       ev.pkgVotes = {};
       ev.status = 'trackvote';
       ev.trackDeadline = this.now() + this.rc.voteSeconds * 1000;
@@ -95,7 +95,7 @@ class EventManager {
       this.save(ev);
       return;
     }
-    if (pool.length) ev.plan = T.makePlan(pool, this.total(ev), { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 }, this.rng);
+    if (pool.length) ev.plan = T.makePlan(pool, this.total(ev), { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5, format: ev.format }, this.rng);
     await this.startHosting(ev);
   }
 
@@ -255,7 +255,14 @@ class EventManager {
     delete ev.votes?.[target]; delete ev.pkgVotes?.[target];
     if (ev.host === target) ev.host = null;
     const was2v2 = ev.format === '2v2';
-    if (was2v2) { ev.format = 'FFA'; ev.teams = null; }
+    if (was2v2) {
+      ev.format = 'FFA'; ev.teams = null;
+      // Strecken, deren Glitch nur im 2v2 geht, sind im FFA immer No-Glitch
+      const ffaOnly = new Set((this.rc.trackPool || []).filter((t) => t.noGlitchFFA).map((t) => `${t.track}:${t.variant ?? ''}`));
+      const fix = (e) => { if (ffaOnly.has(`${e.track}:${e.variant ?? ''}`)) { e.glitch = false; e.noGlitch = true; } };
+      (ev.packages || []).forEach((pk) => pk.forEach(fix));
+      (ev.plan || []).forEach(fix);
+    }
     (ev.noShows ||= []).push({ id: target, by, penalty: pen, at: this.now() });
     this.save(ev);
     this.bg('roles', () => this.io.syncRoles?.([target]));
@@ -305,7 +312,7 @@ class EventManager {
     if (!['voting', 'trackvote', 'hosting', 'running', 'confirm'].includes(ev.status)) return { ok: false, msg: 'This event has already ended.' };
     if (n < Math.max(1, ev.races.length)) return { ok: false, msg: `${ev.races.length} races have already been driven.` };
     ev.numRaces = n;
-    const opts = { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5 };
+    const opts = { maxRepeat: this.rc.maxTrackRepeat ?? 1, glitchShare: this.rc.glitchShare ?? 0.5, format: ev.format };
     const pool = this.rc.trackPool || [];
     if (ev.status === 'trackvote') {
       // vote running: re-roll the packages (reset votes – the packages are different now)

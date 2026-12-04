@@ -2,7 +2,8 @@
 // for the event), the players vote, the host drives the plan.
 // Rules: each track variant at most `maxRepeat` times (default 1 = no duplicates; raised automatically only if the
 // event has more races than the pool has variants), never the same track twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
-// Varianten ohne Glitch-Abkürzung (`noGlitch: true` im Pool) werden nie als Glitch gelost (immer No-Glitch).
+// Varianten ohne Glitch-Abkürzung (`noGlitch: true` im Pool) werden nie als Glitch gelost (immer No-Glitch);
+// `noGlitchFFA: true` = Glitch nur im 2v2 möglich, im FFA immer No-Glitch.
 
 /** pool: [{ track, variant, name, noGlitch? }]  -> [{ track, variant, name, glitch, noGlitch? }] mit n Rennen */
 function makePlan(pool, n, opts = {}, rng = Math.random) {
@@ -16,7 +17,7 @@ function makePlan(pool, n, opts = {}, rng = Math.random) {
   return best ? best.plan : [];
 }
 
-function drawPlan(pool, n, { maxRepeat = 1, glitchShare = 0.5 } = {}, rng = Math.random) {
+function drawPlan(pool, n, { maxRepeat = 1, glitchShare = 0.5, format = null } = {}, rng = Math.random) {
   if (!pool.length) return { ok: true, plan: [], bad: 0 };
   maxRepeat = Math.max(maxRepeat, Math.ceil(n / pool.length));      // mehr Rennen als Varianten: Wiederholung nötig
   let bad = 0;
@@ -29,7 +30,8 @@ function drawPlan(pool, n, { maxRepeat = 1, glitchShare = 0.5 } = {}, rng = Math
     if (!cands.length) cands = pool;
     const p = cands[Math.floor(rng() * cands.length)];
     count.set(key(p), (count.get(key(p)) || 0) + 1);
-    plan.push({ track: p.track, variant: p.variant ?? null, name: p.name, ...(p.noGlitch ? { noGlitch: true } : {}) });
+    const noGlitch = p.noGlitch || (format === 'FFA' && p.noGlitchFFA);   // manche Glitches gehen nur im 2v2
+    plan.push({ track: p.track, variant: p.variant ?? null, name: p.name, ...(noGlitch ? { noGlitch: true } : {}) });
   }
   // category: round(n * glitchShare) glitch races, randomly placed – only on variants that have a glitch
   const idx = plan.map((_, i) => i).filter((i) => !plan[i].noGlitch);

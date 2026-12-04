@@ -82,7 +82,8 @@
       {
         "track": 4,
         "variant": 0,
-        "name": "Ornament Valley 1"
+        "name": "Ornament Valley 1",
+        "noGlitchFFA": true
       },
       {
         "track": 4,
@@ -107,7 +108,8 @@
       {
         "track": 5,
         "variant": 2,
-        "name": "Santa Carburera 3"
+        "name": "Santa Carburera 3",
+        "noGlitchFFA": true
       },
       {
         "track": 6,
