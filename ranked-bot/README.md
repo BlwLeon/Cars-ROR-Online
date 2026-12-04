@@ -44,11 +44,12 @@ Fällt der Server des Hosts aus, meldet der Bot das – mit demselben Ranked-Cod
 | `/unlink [player]` | überall | alle – eigene Launcher-Verknüpfungen löschen (MMR bleibt); Admins auch für andere |
 | `/queue` | überall (im Queue-Kanal öffentlich, sonst nur für dich) – wer wartet und wie lange | alle |
 | `/c` · `/ch` · `/d` | `#queue-join` (`/ch` auch in der Lobby: als Host melden) | verknüpfte Spieler |
+| `/rr [race]` | Lobby: Ergebnis mit Zeiten und schnellster Runde (ohne Angabe: letztes Rennen) | alle |
 | `/table` | Lobby | alle |
 | `/edittable race player place` | Lobby | Spieler der Lobby, Admins |
 | `/noshow player` | Lobby, vor dem ersten Rennen: Spieler ist nicht gekommen → raus aus der Lobby, −`noShowPenalty` (50) MMR, Lobby läuft mit den übrigen weiter (2v2 wird FFA, unter 2 Spielern Abbruch) | Admins jederzeit, Spieler der Lobby nach `noShowMinutes` (10) |
 | `/dcpoints player race` | Lobby: Spieler, der durch Verbindungsabbruch Letzter war (oder gar nicht im Rennen), bekommt die Punkte des letzten Platzes + `dcBonus` (2) | Spieler der Lobby, Admins |
-| `/mmr [player]` · `/leaderboard` · `/h2h a b` · `/track track` | überall | alle |
+| `/mmr [player]` · `/leaderboard` · `/h2h a b` · `/track track` (jede Variante einzeln) | überall | alle |
 | `/stop` | Queue: leeren · Lobby: Event abbrechen (ohne Wertung) | Admins |
 | `/forcestart` | Queue: Lobby sofort mit den Spielern in der Queue starten (mind. 2; unter 4 immer FFA) | Admins |
 | `/submit` | Lobby: sofort werten, ohne Korrekturfrist (mit den bisherigen Rennen) | Admins |
@@ -71,6 +72,8 @@ dann die Plätze der Reihe nach setzen. Jede Änderung wird im Kanal protokollie
 Server-Log, `null` = Strecke hat nur eine Variante). Weitere Einstellungen: `trackPackages` (Anzahl Pakete, 0/1 =
 ohne Abstimmung), `glitchShare` (Anteil Glitch-Rennen), `maxTrackRepeat` (1 = keine Strecke doppelt in einem Paket; nur bei
 mehr Rennen als Varianten im Pool wird automatisch wiederholt), `enforceTracks` (falsche Strecke nicht werten).
+Varianten ohne Glitch-Abkürzung tragen im Pool `"noGlitch": true` (Mine Shaft, Tailfin Pass 2, Radiator Springs 3,
+Speedway): Sie werden nie als Glitch-Rennen gelost und ohne Glitch/No-Glitch-Zusatz angezeigt.
 Ohne `trackPool` wählt der Host frei wie bisher.
 
 ## Punkte und MMR
@@ -180,3 +183,8 @@ Host-Server        ── WebSocket {ranked, race} ─►  Lobby-Worker  ──W
 **Vertrauen:** Die Ergebnisse kommen vom Server des Hosts. Ein Host mit verändertem Server könnte sie fälschen –
 dafür gibt es `/edittable`, das Änderungsprotokoll im Kanal und Admins. Der Ranked-Code ist nur im Lobby-Kanal
 sichtbar.
+
+## Updates auf dem Raspberry Pi
+
+`bash ~/ranked-bot/update.sh` holt den neuesten Stand von GitHub (`main`), behält `config.json`, `.env` und die
+Datenbank, ergänzt neue Einstellungen (`fix-config.js`), installiert bei Bedarf Abhängigkeiten und startet den Dienst neu.

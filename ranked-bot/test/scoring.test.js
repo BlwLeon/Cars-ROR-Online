@@ -92,3 +92,34 @@ test('Streckenpakete ohne doppelte Varianten (solange der Pool reicht)', () => {
   }
   assert.strictEqual(makePlan(pool, 30, { maxRepeat: 1 }, rng).length, 30);   // mehr Rennen als Varianten geht trotzdem
 });
+
+test('Strecken ohne Glitch werden nie als Glitch gelost und ohne Kategorie angezeigt', () => {
+  const { makePlan, label } = require('../src/tracks');
+  const pool = require('../config.example.json').ranked.trackPool;
+  assert.deepStrictEqual(pool.filter((t) => t.noGlitch).map((t) => t.name).sort(),
+    ['Mine Shaft', 'Radiator Springs 3', 'Radiator Springs Speedway', 'Tailfin Pass 2']);
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 300; k++) {
+    const plan = makePlan(pool, 8, { maxRepeat: 1, glitchShare: 0.5 }, rng);
+    for (const e of plan) if (e.noGlitch) { assert.strictEqual(e.glitch, false); assert.strictEqual(label(e), e.name); }
+    assert.strictEqual(plan.filter((e) => e.glitch).length, 4);       // Anteil bleibt (genug Strecken mit Glitch)
+  }
+  const only = makePlan(pool.filter((t) => t.noGlitch), 4, { glitchShare: 0.5 }, rng);
+  assert.ok(only.every((e) => !e.glitch));                            // nur glitchfreie -> kein Glitch-Rennen
+});
+
+test('/track: Bestzeiten je Variante, /rr: Ergebnis mit Zeiten', () => {
+  const { Store } = require('../src/store');
+  const s = new Store(':memory:');
+  s.saveRace({ id: 'r1', track: 1, variant: 1, laps: 3, players: [{ mac: 'AA', name: 'A', place: 1, time_cs: 18000, best_cs: 5900 }] }, 1, { AA: 'a' });
+  s.saveRace({ id: 'r2', track: 1, variant: 0, laps: 3, players: [{ mac: 'AA', name: 'A', place: 1, time_cs: 17000, best_cs: 5000 }] }, 1, { AA: 'a' });
+  assert.strictEqual(s.trackRecords(1, 1).lap[0].cs, 5900);
+  assert.strictEqual(s.trackRecords(1, 1).count, 1);
+  assert.strictEqual(s.trackRecords(1, null).lap[0].cs, 5000);
+  const R = require('../src/render');
+  const cfg = require('../config.example.json');
+  const ev = { lineup: [{ id: 'a', name: 'A' }], races: [{ raceId: 'r1', track: 1, variant: 1, laps: 3, ranks: { a: 1 } }], numRaces: 8 };
+  const e = R.resultsEmbed(ev, cfg, 0, s.raceResults('r1'));
+  assert.match(e.description, /3:00\.00/);
+  assert.match(e.description, /\+15/);
+});

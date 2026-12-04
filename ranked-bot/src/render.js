@@ -1,7 +1,7 @@
 // Messages/embeds as plain Discord API objects (discord.js accepts them directly).
 const { standings, racePoints } = require('./scoring');
 const { rankName } = require('./mmr');
-const { label } = require('./tracks');
+const { label, category } = require('./tracks');
 
 const COLOR = 0xe03a2f, GREEN = 0x2ecc71, GOLD = 0xf1c40f;
 const TRACKS = { 0: 'Autovia', 1: 'Tailfin Pass', 2: 'Radiator Springs Speedway', 3: 'Motoropolis',
@@ -83,9 +83,23 @@ function raceEmbed(ev, cfg, idx) {
   if (r.missing?.length) notes.push(`Not in the race (0 points): ${r.missing.map((id) => ev.lineup.find((p) => p.id === id)?.name).join(', ')}`);
   if (r.unknown?.length) notes.push(`Not linked / not in the lineup (ignored): ${r.unknown.join(', ')}`);
   if (r.edited) notes.push('✏️ manually corrected');
-  const cat = ev.plan?.[idx] ? ` · ${ev.plan[idx].glitch ? '⚡ Glitch' : '🚫 No-Glitch'}` : '';
+  const cat = ev.plan?.[idx] && category(ev.plan[idx]) ? ` · ${category(ev.plan[idx])}` : '';
   return { color: COLOR, title: `🏁 Race ${idx + 1}/${ev.numRaces || cfg.ranked.races} · ${trackName(r)}${cat}`, description: lines.join('\n') +
     (notes.length ? `\n\n*${notes.join('\n')}*` : '') };
+}
+
+/** /rr: Ergebnis eines Rennens mit Zeiten (rows aus store.raceResults) */
+function resultsEmbed(ev, cfg, idx, rows) {
+  const r = ev.races[idx], pts = cfg.ranked.points;
+  const name = (x) => ev.lineup.find((p) => p.id === x.discord_id)?.name ?? x.name ?? '?';
+  const lines = rows.map((x) => {
+    const rank = x.discord_id ? r.ranks[x.discord_id] ?? 0 : 0;
+    const p = x.discord_id && ev.lineup.some((l) => l.id === x.discord_id) ? ` — **+${racePoints(r, x.discord_id, pts)}**` : ' *(not in lobby)*';
+    return `${rank ? medal(rank) : '▫️'} ${name(x)} · ${x.dnf ? 'DNF' : fmtCs(x.time_cs)} · best lap ${fmtCs(x.best_cs)}${p}`;
+  });
+  return { color: COLOR, title: `⏱️ Race ${idx + 1}/${ev.numRaces || cfg.ranked.races} · ${trackName(r)}`,
+    description: lines.length ? lines.join('\n') : '*No times for this race (entered by hand with /edittable).*',
+    footer: { text: 'Points after corrections · /table for the standings' } };
 }
 
 function tableEmbed(ev, cfg) {
@@ -113,4 +127,4 @@ function leaderboardEmbed(rows, cfg, title = '🏆 Ranked Leaderboard') {
     timestamp: new Date().toISOString() };
 }
 
-module.exports = { COLOR, TRACKS, trackName, fmtCs, medal, mention, queueEmbed, voteMessage, packageMessage, setupMessage, raceEmbed, tableEmbed, finalEmbed, leaderboardEmbed };
+module.exports = { COLOR, TRACKS, trackName, fmtCs, medal, mention, queueEmbed, voteMessage, packageMessage, setupMessage, raceEmbed, resultsEmbed, tableEmbed, finalEmbed, leaderboardEmbed };

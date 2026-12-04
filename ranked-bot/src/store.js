@@ -166,12 +166,19 @@ CREATE TABLE IF NOT EXISTS penalties (id INTEGER PRIMARY KEY AUTOINCREMENT, disc
       WHERE x.discord_id=? AND x.best_cs IS NOT NULL GROUP BY r.track ORDER BY r.track`).all(id);
     return { ...r, best };
   }
-  trackRecords(track, limit = 5) {
+  /** Bestzeiten einer Strecke; variant null = alle Varianten (Strecken ohne Varianten) */
+  trackRecords(track, variant = null, limit = 5) {
+    const v = variant == null ? '' : ' AND r.variant=?';
+    const args = variant == null ? [track] : [track, variant];
     return {
       lap: this.q(`SELECT x.discord_id, MAX(x.name) AS name, MIN(x.best_cs) AS cs FROM results x JOIN races r ON r.id=x.race_id
-        WHERE r.track=? AND x.best_cs IS NOT NULL GROUP BY x.discord_id ORDER BY cs LIMIT ?`).all(track, limit),
-      count: this.q('SELECT COUNT(*) AS n FROM races WHERE track=?').get(track).n,
+        WHERE r.track=?${v} AND x.best_cs IS NOT NULL AND x.best_cs < 599999 GROUP BY COALESCE(x.discord_id, x.mac) ORDER BY cs LIMIT ?`).all(...args, limit),
+      count: this.q(`SELECT COUNT(*) AS n FROM races r WHERE r.track=?${v}`).get(...args).n,
     };
+  }
+  /** Ergebnis eines Rennens wie vom Server gemeldet (Zeiten), sortiert nach Platz */
+  raceResults(raceId) {
+    return this.q('SELECT * FROM results WHERE race_id=? ORDER BY dnf, place').all(raceId);
   }
   headToHead(a, b) {
     const rows = this.q(`SELECT x.place AS pa, x.dnf AS da, y.place AS pb, y.dnf AS db FROM results x JOIN results y

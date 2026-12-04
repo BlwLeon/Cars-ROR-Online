@@ -3,7 +3,10 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const R = require('./render');
 const { rankName } = require('./mmr');
 
-const TRACK_CHOICES = Object.entries(R.TRACKS).map(([v, name]) => ({ name, value: Number(v) }));
+// alle Strecken-Varianten des Spiels einzeln wählbar (Wert "Strecke:Variante", Variante leer = Strecke ohne Varianten)
+const VARIANTS = [[0, 2], [1, 3], [2, 0], [3, 2], [4, 3], [5, 3], [6, 3], [9, 0]];
+const TRACK_CHOICES = VARIANTS.flatMap(([t, n]) => (n ? Array.from({ length: n }, (_, v) => ({ name: `${R.TRACKS[t]} ${v + 1}`, value: `${t}:${v}` }))
+  : [{ name: R.TRACKS[t], value: `${t}:` }]));
 const ADMIN = PermissionFlagsBits.ManageMessages;
 
 function definitions(cfg) {
@@ -32,7 +35,9 @@ function definitions(cfg) {
       .addUserOption((o) => o.setName('a').setDescription('Driver A').setRequired(true))
       .addUserOption((o) => o.setName('b').setDescription('Driver B').setRequired(true)),
     new SlashCommandBuilder().setName('track').setDescription('Fastest laps on a track')
-      .addIntegerOption((o) => o.setName('track').setDescription('Track').setRequired(true).addChoices(...TRACK_CHOICES)),
+      .addStringOption((o) => o.setName('track').setDescription('Track and variant').setRequired(true).addChoices(...TRACK_CHOICES)),
+    new SlashCommandBuilder().setName('rr').setDescription('Race results with times (in a lobby: last race)')
+      .addIntegerOption((o) => o.setName('race').setDescription('Race number (empty = last race)').setMinValue(1).setMaxValue(30)),
     new SlashCommandBuilder().setName('stop').setDescription('Admin: clear the queue or cancel this lobby\'s event (no rating)')
       .setDefaultMemberPermissions(ADMIN),
     new SlashCommandBuilder().setName('forcestart').setDescription('Admin: start a lobby right now with the players in the queue (min. 2)')
@@ -215,10 +220,20 @@ function makeHandlers({ store, events, cfg, isAdmin, isQueueChannel, queueChange
         : 'These two have not driven a rated race together yet.', allowedMentions: { users: [] } });
     },
     async track(i) {
-      const t = i.options.getInteger('track');
-      const r = store.trackRecords(t);
-      return i.reply({ embeds: [{ color: R.COLOR, title: `🗺️ ${R.TRACKS[t]}`, description: `${r.count} rated races\n\n` +
+      const [ts, vs] = i.options.getString('track').split(':');
+      const t = Number(ts), v = vs === '' ? null : Number(vs);
+      const r = store.trackRecords(t, v);
+      const name = TRACK_CHOICES.find((c) => c.value === `${ts}:${vs}`)?.name ?? R.TRACKS[t];
+      return i.reply({ embeds: [{ color: R.COLOR, title: `🗺️ ${name}`, description: `${r.count} rated races\n\n` +
         (r.lap.map((x, n) => `${R.medal(n + 1)} ${x.name} — **${R.fmtCs(x.cs)}**`).join('\n') || '*No laps yet.*') }] });
+    },
+    async rr(i) {
+      const ev = store.eventByChannel(i.channelId);
+      if (!ev) return eph(i, 'Only in a ranked lobby channel.');
+      if (!ev.races.length) return eph(i, 'No race has been rated in this lobby yet.');
+      const n = i.options.getInteger('race') ?? ev.races.length;
+      if (n < 1 || n > ev.races.length) return eph(i, `Race 1–${ev.races.length}.`);
+      return i.reply({ embeds: [R.resultsEmbed(ev, cfg, n - 1, store.raceResults(ev.races[n - 1].raceId))] });
     },
     async stop(i) {
       if (!isAdmin(i.member)) return eph(i, ADMINS_ONLY);
