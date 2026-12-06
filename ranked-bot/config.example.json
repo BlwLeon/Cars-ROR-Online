@@ -50,7 +50,8 @@
       {
         "track": 1,
         "variant": 0,
-        "name": "Tailfin Pass 1"
+        "name": "Tailfin Pass 1",
+        "tornado": true
       },
       {
         "track": 1,
@@ -61,7 +62,8 @@
       {
         "track": 1,
         "variant": 2,
-        "name": "Tailfin Pass 3"
+        "name": "Tailfin Pass 3",
+        "tornado": true
       },
       {
         "track": 2,
@@ -93,7 +95,8 @@
       {
         "track": 4,
         "variant": 2,
-        "name": "Ornament Valley 3"
+        "name": "Ornament Valley 3",
+        "tornado": true
       },
       {
         "track": 5,
@@ -125,7 +128,8 @@
         "track": 6,
         "variant": 2,
         "name": "Radiator Springs 3",
-        "noGlitch": true
+        "noGlitch": true,
+        "tornado": true
       },
       {
         "track": 9,

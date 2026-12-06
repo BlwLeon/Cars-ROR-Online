@@ -101,7 +101,7 @@ test('Strecken ohne Glitch werden nie als Glitch gelost (immer No-Glitch)', () =
   let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 300; k++) {
     const plan = makePlan(pool, 8, { maxRepeat: 1, glitchShare: 0.5 }, rng);
-    for (const e of plan) if (e.noGlitch) { assert.strictEqual(e.glitch, false); assert.strictEqual(label(e), `${e.name} · 🚫 No-Glitch`); }
+    for (const e of plan) if (e.noGlitch) { assert.strictEqual(e.glitch, false); assert.strictEqual(label(e), `${e.name} · 🚫 No-Glitch${e.tornado ? ' 🌪️' : ''}`); }
     assert.strictEqual(plan.filter((e) => e.glitch).length, 4);       // Anteil bleibt (genug Strecken mit Glitch)
   }
   const only = makePlan(pool.filter((t) => t.noGlitch), 4, { glitchShare: 0.5 }, rng);
@@ -139,4 +139,22 @@ test('noGlitchFFA: im FFA nie Glitch, im 2v2 weiterhin möglich', () => {
     }
   }
   assert.ok(g2v2 > 0, 'im 2v2 kommen diese Strecken auch als Glitch vor');
+});
+
+test('tornado: No-Glitch-Kennzeichnung mit 🌪️, Glitch unverändert', () => {
+  const { makePlan, category } = require('../src/tracks');
+  const pool = require('../config.example.json').ranked.trackPool;
+  assert.deepStrictEqual(pool.filter((t) => t.tornado).map((t) => t.name).sort(),
+    ['Ornament Valley 3', 'Radiator Springs 3', 'Tailfin Pass 1', 'Tailfin Pass 3']);
+  let seed = 5; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let sawNo = 0, sawGl = 0;
+  for (let k = 0; k < 300; k++) {
+    for (const e of makePlan(pool, 8, { glitchShare: 0.5, format: '2v2' }, rng)) {
+      const c = category(e);
+      if (e.tornado && !e.glitch) { assert.strictEqual(c, '🚫 No-Glitch 🌪️'); sawNo++; }
+      else if (e.glitch) { assert.strictEqual(c, '⚡ Glitch'); if (e.tornado) sawGl++; }
+      else assert.strictEqual(c, '🚫 No-Glitch');
+    }
+  }
+  assert.ok(sawNo > 0 && sawGl > 0);
 });

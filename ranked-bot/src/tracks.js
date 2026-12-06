@@ -4,6 +4,7 @@
 // event has more races than the pool has variants), never the same track twice in a row, Glitch/No-Glitch in the ratio `glitchShare`.
 // Varianten ohne Glitch-Abkürzung (`noGlitch: true` im Pool) werden nie als Glitch gelost (immer No-Glitch);
 // `noGlitchFFA: true` = Glitch nur im 2v2 möglich, im FFA immer No-Glitch.
+// `tornado: true` = Tornado-Glitch im No-Glitch erlaubt (Anzeige '🚫 No-Glitch 🌪️').
 
 /** pool: [{ track, variant, name, noGlitch? }]  -> [{ track, variant, name, glitch, noGlitch? }] mit n Rennen */
 function makePlan(pool, n, opts = {}, rng = Math.random) {
@@ -31,7 +32,7 @@ function drawPlan(pool, n, { maxRepeat = 1, glitchShare = 0.5, format = null } =
     const p = cands[Math.floor(rng() * cands.length)];
     count.set(key(p), (count.get(key(p)) || 0) + 1);
     const noGlitch = p.noGlitch || (format === 'FFA' && p.noGlitchFFA);   // manche Glitches gehen nur im 2v2
-    plan.push({ track: p.track, variant: p.variant ?? null, name: p.name, ...(noGlitch ? { noGlitch: true } : {}) });
+    plan.push({ track: p.track, variant: p.variant ?? null, name: p.name, ...(noGlitch ? { noGlitch: true } : {}), ...(p.tornado ? { tornado: true } : {}) });
   }
   // category: round(n * glitchShare) glitch races, randomly placed – only on variants that have a glitch
   const idx = plan.map((_, i) => i).filter((i) => !plan[i].noGlitch);
@@ -53,7 +54,8 @@ function matchesPlan(race, entry) {
   return entry.variant == null || race.variant == null || Number(race.variant) === Number(entry.variant);
 }
 
-const category = (e) => (e.glitch && !e.noGlitch ? '⚡ Glitch' : '🚫 No-Glitch');
+// 🌪️ = Tornado-Speed-Glitch ist auf dieser Strecke auch im No-Glitch erlaubt (zufällige Tornado-Interaktionen nicht bestrafen)
+const category = (e) => (e.glitch && !e.noGlitch ? '⚡ Glitch' : `🚫 No-Glitch${e.tornado ? ' 🌪️' : ''}`);
 const label = (e) => `${e.name} · ${category(e)}`;
 
 module.exports = { makePlan, makePackages, matchesPlan, label, category };
