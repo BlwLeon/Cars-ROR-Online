@@ -693,6 +693,25 @@ def _clear_ui_cache(store):
     _step("UI-Cache geleert (neue Oberfläche)")
 
 
+def _ui_port():
+    """Eigener Port für den internen Oberflächen-Server dieser Installation. pywebview nimmt sonst bei dauerhaftem
+    Profil immer 42001: Läuft schon ein Launcher aus einem anderen Ordner, zeigt das neue Fenster dessen (alte)
+    Oberfläche an, und WebView2 speichert sie zwischen. Port aus dem Ordnerpfad -> pro Installation gleich
+    (Einstellungen im Browser-Speicher bleiben), zwischen Installationen verschieden; belegt -> nächster freie."""
+    import hashlib, socket
+    base = 42100 + int(hashlib.sha1(paths.BASE.lower().encode("utf-8", "replace")).hexdigest(), 16) % 6000
+    for port in list(range(base, base + 20)) + [0]:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", port))
+            return s.getsockname()[1]
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return None
+
+
 def _run():
     import webview
     paths.mac_install_melon()
@@ -713,7 +732,9 @@ def _run():
     _ui_watchdog()
     try:
         try:
-            webview.start(debug="--debug" in sys.argv, storage_path=store, private_mode=False)
+            port = _ui_port()
+            _step(f"Oberfläche über Port {port}")
+            webview.start(debug="--debug" in sys.argv, storage_path=store, private_mode=False, http_port=port)
         except TypeError:          # ältere pywebview-Version ohne storage_path/private_mode
             webview.start(debug="--debug" in sys.argv)
     finally:
