@@ -13,12 +13,12 @@
   <a href="README.md">🇬🇧 English version</a>
 </p>
 
-> **Status: Beta 7** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
+> **Status: Beta 8** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
 > getestet – mit kleinen Ecken und Kanten ist aber zu rechnen. Fehlermeldungen sind sehr willkommen
 > (siehe [Mithelfen](#mithelfen)).
 >
-> **Neu in Beta 7:** [Ranked-Modus](#ranked-community-discord) mit dem Community-Discord, und der Absturz zu viert auf
-> Autovia ist behoben. Seit Beta 6 geht online **ohne VPN** – Raum hosten und einen 4-stelligen Raumcode weitergeben.
+> **Neu in Beta 8:** Der Launcher [aktualisiert sich selbst](#aktualisieren). Beta 7 brachte den [Ranked-Modus](#ranked-community-discord)
+> mit dem Community-Discord, und seit Beta 6 geht online **ohne VPN** – Raum hosten und einen 4-stelligen Raumcode weitergeben.
 
 ---
 
@@ -103,6 +103,15 @@ startet das Spiel mit einem Klick.
 4. Ein kurzes **Erste Schritte**-Fenster führt durch den Rest: Online-Namen wählen (*Profil*), Steuerung
    einrichten (*Einstellungen*), mit Freunden verbinden (*Server*) und losfahren (*Spielen*). Es lässt sich
    jederzeit über *Erste Schritte* unten links wieder öffnen.
+
+### Aktualisieren
+
+Seit Beta 8 sucht der Launcher beim Start nach einer neuen Version, zeigt die Patch Notes und installiert sie mit einem
+Klick: Er lädt das Update, schließt sich, tauscht seine Programmdateien aus und startet neu. Der Ordner `user`
+(Spielstand, Einstellungen, Rennverlauf, Discord-Verknüpfung) bleibt unangetastet, und weil der Ordner gleich bleibt,
+behält die Windows-Firewall ihre Freigabe. Abschalten oder von Hand suchen unter *Einstellungen → Allgemein*.
+
+Von Beta 7 oder älter: die neue Version in einen neuen Ordner entpacken und den Ordner `user` hineinkopieren.
 
 ## Spielen
 

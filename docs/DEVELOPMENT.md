@@ -1,6 +1,6 @@
 # Entwickler-Notizen
 
-Stand: Beta 7 (Launcher `1.0.0-beta7`, Mod `R16`), November 2026. Für die Weiterarbeit an einem anderen PC.
+Stand: Beta 8 (Launcher `1.0.0-beta8`, Mod `R16`), November 2026. Für die Weiterarbeit an einem anderen PC.
 
 ## Grundregeln des Projekts
 
@@ -90,7 +90,17 @@ Offline-Auswertung mit der Messfahrt: Abstand zur echten Position Ø 116 → 17 
    einmal `xattr -cr "/Applications/RORM Online.app"`.
 5. Lobby-Worker nur neu deployen, wenn `lobby-worker/src` geändert wurde.
 
-## Offene Punkte (Stand Beta 7)
+## Updater (ab Beta 8)
+
+`launcher/core/updater.py`: prüft beim Start `releases/latest` (nur reguläre Releases, Version aus dem Tag), lädt die
+`-windows.zip` nach `user/update/` (Größe + SHA-256 aus der API), startet `install.cmd` (robocopy, Pfade per
+Umgebungsvariablen) und beendet sich. Das Skript wartet auf den Launcher, kopiert alles außer `user/` (die
+`_internal`-Ordner gespiegelt) und startet `RORM Online.exe --updated`. Test ohne neues Release:
+`"RORM Online.exe" --pretend-version 1.0.0-beta6` bietet das aktuelle Release als Update an. Patch Notes = Text aus
+`docs/release-notes/v<Version>.md`; der Launcher zeigt den Teil vor `---` (Englisch) bzw. danach (Deutsch).
+Jede Installation hat einen eigenen Port für die Oberfläche (`_ui_port`, aus dem Ordnerpfad).
+
+## Offene Punkte (Stand Beta 8)
 
 * Playtest der Vorausberechnung mit mehreren Leuten an verschiedenen Anschlüssen (Schalter an/aus vergleichen).
 * macOS-Version in ein Release aufnehmen, sobald am Mac getestet (Lobby, Konsole, Controller).

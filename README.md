@@ -13,11 +13,11 @@
   <a href="README.de.md">🇩🇪 Deutsche Version</a>
 </p>
 
-> **Status: beta 7** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
+> **Status: beta 8** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
 > but expect rough edges. Bug reports are very welcome (see [Contributing](#contributing--help-wanted)).
 >
-> **New in beta 7:** [ranked mode](#ranked-community-discord) with the community Discord, and the 4-player crash on
-> Autovia is fixed. Since beta 6 you can play online **without a VPN** – host a room and share a 4-digit room code.
+> **New in beta 8:** the launcher [updates itself](#updating). Beta 7 brought [ranked mode](#ranked-community-discord)
+> with the community Discord, and since beta 6 you can play online **without a VPN** – host a room and share a 4-digit room code.
 
 ---
 
@@ -98,6 +98,15 @@ starts the game with one click.
 4. A short **Getting started** window walks you through the rest: choose your online name (*Profile*), set up
    your controls (*Settings*), connect with your friends (*Server*) and race (*Play*). You can open it again any
    time via *Getting started* at the bottom left.
+
+### Updating
+
+Since beta 8 the launcher checks for a new version on start, shows its release notes and installs it with one click:
+it downloads the update, closes, replaces its program files and starts again. Your `user` folder (save, settings,
+race history, Discord link) stays untouched, and because the folder stays the same, Windows Firewall keeps its
+permission. Turn the check off or run it by hand under *Settings → General*.
+
+Coming from beta 7 or older: unzip the new version into a new folder and copy your `user` folder over.
 
 ## Playing
 

@@ -131,11 +131,19 @@ $("#rkCancel").onclick = () => { $("#rankedInfo").classList.remove("on"); };
 // ---------------- Updates ----------------
 // Patch Notes (Markdown aus dem GitHub-Release) -> einfaches HTML: Überschriften, Listen, fett, Code, Links als Text
 function mdLite(src) {
-  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  let out = "", list = false;
-  for (const raw of String(src || "").replace(/\r/g, "").split("\n")) {
-    const l = raw.trim(), li = l.match(/^[-*] (.*)/), h = l.match(/^#{1,6} (.*)/);
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*\s][^*]*?)\*/g, "<i>$1</i>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  // Release-Text: englischer Teil, dann "---", dann der deutsche -> nur die passende Sprache zeigen
+  const parts = String(src || "").replace(/\r/g, "").split(/\n-{3,}\n/);
+  const body = parts.length > 1 && LANG === "de" ? parts[1] : parts[0];
+  let out = "", list = false, para = false;
+  for (const raw of body.split("\n")) {
+    const l = raw.trim().replace(/^>\s?/, ""), li = l.match(/^[-*] (.*)/), h = l.match(/^#{1,6} (.*)/);
+    if (list && !li && l && /^\s{2,}/.test(raw)) { out = out.slice(0, -5) + " " + inl(l) + "</li>"; continue; }   // Fortsetzung eines Punkts
     if (!li && list) { out += "</ul>"; list = false; }
+    const plain = l && !li && !h && !/^(-{3,}|<!--.*-->)$/.test(l);
+    if (plain && para) { out = out.slice(0, -4) + " " + inl(l) + "</p>"; continue; }   // umbrochener Absatz
+    para = plain;
     if (li) { if (!list) { out += "<ul>"; list = true; } out += "<li>" + inl(li[1]) + "</li>"; }
     else if (h) out += "<h4>" + inl(h[1]) + "</h4>";
     else if (l && !/^(-{3,}|<!--.*-->)$/.test(l)) out += "<p>" + inl(l) + "</p>";
@@ -546,7 +554,7 @@ if (window.pywebview && window.pywebview.api && window.pywebview.api.state) boot
 else window.addEventListener("pywebviewready", bootOnce);
 // Vorschau im Browser (ohne Python): Beispieldaten
 const MOCK = (() => {
-  const P = { state: { version: "1.0.0-beta7", discord_user: location.hash.includes("ranked") ? "marlo" : "", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
+  const P = { state: { version: "1.0.0-beta8", discord_user: location.hash.includes("ranked") ? "marlo" : "", setup_done: !location.hash.includes("setup"), server: { name: "DESKTOP-NICO", address: "127.0.0.1", port: 27015 },
     lang: location.hash.includes("setup") ? "" : (location.hash.includes("de") ? "de" : "en"), auto_nav: true, unlock_all: true, ranked: location.hash.includes("ranked"), ranked_seen: false, ranked_discord: "https://discord.gg/J65zgFV8b9", intro_seen: !location.hash.includes("intro"), server_name: "DESKTOP-NICO", srv_online: !location.hash.includes("off"), srv_checked: true, srv_ping: 12, mac: "00:09:BF:4A:91:2C", melon: true, playing: false, hosting: location.hash.includes("host"), pad: true,
     lobby: true, lobby_host: location.hash.includes("host") ? { code: "4821", public: true, status: "online" } : null } };
   const keys = ["A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"];
