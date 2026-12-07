@@ -40,7 +40,7 @@ def _server_mode():
 _server_mode()
 _unblock_own_files()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import paths, settings, rom, melon, servers, save, history, pad, i18n, nat  # noqa: E402
+from core import paths, settings, rom, melon, servers, save, history, pad, i18n, nat, updater  # noqa: E402
 from core.i18n import T  # noqa: E402
 
 VERSION = "1.0.0-beta7"
@@ -57,6 +57,9 @@ class Api:
         # Rekursion; laut crash_log genau beim Start). Das war vermutlich der Start-Hänger.
         self._window = None
         self.srv_info = None          # letzter Stand des ausgewählten Servers (None = nicht erreichbar)
+        self._upd = None              # gefundenes Update (updater.check)
+        self._upd_res = None
+        self._updjob = updater.Job()
         def _plog(m):
             with open(os.path.join(paths.USER_DIR, "launcher_log.txt"), "a", encoding="utf-8") as f:
                 f.write(time.strftime("[%H:%M:%S] ") + m + "\n")
@@ -110,7 +113,7 @@ class Api:
         if crash is not None:
             with open(os.path.join(paths.USER_DIR, "launcher_log.txt"), "a", encoding="utf-8") as f:
                 f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + f"melonDS beendet mit Code {crash & 0xFFFFFFFF:#x}\n")
-        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "predict": s.get("predict", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "ranked": s.get("ranked", False), "ranked_seen": s.get("ranked_seen", False), "ranked_discord": RANKED_DISCORD, "setup_done": s["setup_done"] and rom.is_ready(),
+        return {"version": VERSION, "lang": s["lang"], "auto_nav": s.get("auto_nav", True), "predict": s.get("predict", True), "unlock_all": s.get("unlock_all", True), "intro_seen": s.get("intro_seen", False), "ranked": s.get("ranked", False), "ranked_seen": s.get("ranked_seen", False), "ranked_discord": RANKED_DISCORD, "update_check": s.get("update_check", True), "setup_done": s["setup_done"] and rom.is_ready(),
                 "server": s["server"], "server_name": s["server_name"] or os.environ.get("COMPUTERNAME", "Mein Server"),
                 "mac": s["mac"], "melon": os.path.exists(paths.MELON_EXE), "playing": melon.running(),
                 "hosting": servers.host_running(), "pad": pad.available(), "pad_error": pad.ERROR, "crash": crash,
@@ -133,10 +136,78 @@ class Api:
 
     def open_url(self, url):
         # nur feste, bekannte Ziele (kein beliebiges Öffnen aus der Oberfläche)
-        if url not in RANKED_LINKS:
+        if url not in RANKED_LINKS and not url.startswith(updater.RELEASES):
             return False
         import webbrowser
         return webbrowser.open(url)
+
+    # ---------- Updates (GitHub-Releases) ----------
+    def update_check(self, manual=False):
+        """Suche im Hintergrund starten (Netzwerk kann dauern; die Oberfläche fragt update_status() ab).
+        Beim Start (manual=False) nur, wenn eingeschaltet; eine übersprungene Version wird dann nicht angeboten."""
+        if not manual and not self.s.get("update_check", True):
+            self._upd_res = {"update": False, "off": True}
+            return False
+        self._upd_res = None
+        # Test des Updaters: "--pretend-version 1.0.0-beta6" tut so, als wäre diese Version installiert
+        cur = sys.argv[sys.argv.index("--pretend-version") + 1] if "--pretend-version" in sys.argv[:-1] else VERSION
+        def run():
+            r = updater.check(cur)
+            self._upd = r if r.get("update") else None
+            if r.get("error"):
+                _step(f"Update-Prüfung fehlgeschlagen: {r['error']}")
+            elif r.get("update"):
+                _step(f"Update verfügbar: {r['version']}")
+                if not manual and self.s.get("update_skip") == r["version"]:
+                    r = {"update": False, "skipped": r["version"]}
+            self._upd_res = r
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def update_status(self):
+        return self._upd_res          # None = Suche läuft noch
+
+    def set_update_check(self, on):
+        self.s["update_check"] = bool(on)
+        settings.save(self.s)
+        return self.s["update_check"]
+
+    def update_skip(self, version):
+        self.s["update_skip"] = str(version)
+        settings.save(self.s)
+        return True
+
+    def update_start(self):
+        if not getattr(self, "_upd", None) or not self._upd.get("can_install"):
+            return {"ok": False, "msg": T("upd_err_noinst")}
+        if melon.running():
+            return {"ok": False, "msg": T("upd_err_playing")}
+        self._updjob.start(self._upd)
+        return {"ok": True}
+
+    def update_progress(self):
+        p = self._updjob.progress()
+        if p["state"] == "ready":
+            if melon.running():
+                return {"state": "error", "error": T("upd_err_playing")}
+            try:
+                updater.install(self._updjob.new_dir)
+            except Exception as e:
+                return {"state": "error", "error": str(e)}
+            self._updjob.state = "installing"
+            _step("Update wird installiert - Launcher beendet sich")
+            threading.Timer(0.6, lambda: self._window and self._window.destroy()).start()
+            return {"state": "installing"}
+        return p
+
+    def update_result(self):
+        """Nach dem Neustart: Ergebnis des Updates (aus den Startargumenten)."""
+        if "--updated" in sys.argv:
+            updater.cleanup()
+            return {"ok": True, "version": VERSION}
+        if "--update-failed" in sys.argv:
+            return {"ok": False, "log": updater.LOG}
+        return None
 
     def set_unlock_all(self, on):
         self.s["unlock_all"] = bool(on)

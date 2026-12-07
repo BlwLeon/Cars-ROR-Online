@@ -55,6 +55,7 @@ async function refresh() {
   $("#predict").checked = ST.predict !== false;
   $("#unlockAll").checked = ST.unlock_all;
   $("#rankedOn").checked = !!ST.ranked;
+  $("#updOn").checked = ST.update_check !== false;
   document.body.classList.toggle("noranked", !ST.ranked);
   if (ST.crash != null) toast(t("play_crash", { c: ST.crash >>> 0 }), true);
 }
@@ -127,6 +128,71 @@ $("#rankedOn").onchange = () => {
 $("#rkLink").onclick = (e) => { e.preventDefault(); api.open_url(ST.ranked_discord); };
 $("#rkOk").onclick = () => { $("#rankedInfo").classList.remove("on"); setRanked(true); };
 $("#rkCancel").onclick = () => { $("#rankedInfo").classList.remove("on"); };
+// ---------------- Updates ----------------
+// Patch Notes (Markdown aus dem GitHub-Release) -> einfaches HTML: Überschriften, Listen, fett, Code, Links als Text
+function mdLite(src) {
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  let out = "", list = false;
+  for (const raw of String(src || "").replace(/\r/g, "").split("\n")) {
+    const l = raw.trim(), li = l.match(/^[-*] (.*)/), h = l.match(/^#{1,6} (.*)/);
+    if (!li && list) { out += "</ul>"; list = false; }
+    if (li) { if (!list) { out += "<ul>"; list = true; } out += "<li>" + inl(li[1]) + "</li>"; }
+    else if (h) out += "<h4>" + inl(h[1]) + "</h4>";
+    else if (l && !/^(-{3,}|<!--.*-->)$/.test(l)) out += "<p>" + inl(l) + "</p>";
+  }
+  return (list ? out + "</ul>" : out) || `<p>${esc(t("upd_nonotes"))}</p>`;
+}
+let UPD = null;
+function showUpd(r) {
+  UPD = r;
+  $("#updTitle").textContent = t("upd_title", { v: r.version });
+  $("#updSub").textContent = t("upd_sub", { c: ST.version });
+  $("#updNotes").innerHTML = mdLite(r.notes);
+  $("#updNow").textContent = r.can_install ? t("upd_now") : t("upd_open");
+  $("#updBar").classList.remove("on"); $("#updState").textContent = ""; $("#updBtns").style.display = "";
+  $("#updInfo").classList.add("on");
+}
+async function updCheck(manual) {
+  const b = $("#btnUpdCheck");
+  if (manual) { b.disabled = true; b.textContent = t("upd_checking"); }
+  try {
+    if (!await api.update_check(manual)) return;
+    let r = null;
+    for (let i = 0; i < 40 && !r; i++) { await new Promise(res => setTimeout(res, 600)); r = await api.update_status(); }
+    if (!r) return;
+    if (r.error) { if (manual) toast(t("upd_fail", { e: r.error }), true); return; }
+    if (r.update) showUpd(r); else if (manual) toast(t("upd_none", { v: ST.version }));
+  } finally { b.disabled = false; b.textContent = t("upd_check_now"); }
+}
+$("#btnUpdCheck").onclick = () => updCheck(true);
+$("#updOn").onchange = async () => { await api.set_update_check($("#updOn").checked); toast(t("saved")); };
+$("#updLater").onclick = () => $("#updInfo").classList.remove("on");
+$("#updSkip").onclick = async () => { await api.update_skip(UPD.version); $("#updInfo").classList.remove("on"); };
+$("#updNow").onclick = async () => {
+  if (!UPD.can_install) { api.open_url(UPD.page); $("#updInfo").classList.remove("on"); return; }
+  const r = await api.update_start();
+  if (!r.ok) return toast(r.msg, true);
+  $("#updBtns").style.display = "none"; $("#updBar").classList.add("on");
+  const mb = n => (n / 1048576).toFixed(1);
+  for (;;) {
+    await new Promise(res => setTimeout(res, 400));
+    const p = await api.update_progress();
+    if (p.state === "download") {
+      $("#updFill").style.width = (p.total ? Math.min(100, 100 * p.done / p.total) : 30) + "%";
+      $("#updState").textContent = t("upd_dl", { d: mb(p.done), t: p.total ? mb(p.total) : "?" });
+    } else if (p.state === "unpack") { $("#updFill").style.width = "100%"; $("#updState").textContent = t("upd_unpack"); }
+    else if (p.state === "installing") { $("#updState").textContent = t("upd_install"); return; }
+    else if (p.state === "error") {
+      $("#updState").textContent = t("upd_err", { e: p.error }); $("#updBar").classList.remove("on"); $("#updBtns").style.display = ""; return;
+    }
+  }
+};
+async function startupUpdate() {
+  const res = await api.update_result();
+  if (res) toast(res.ok ? t("upd_done", { v: res.version }) : t("upd_failed"), !res.ok);
+  if (ST.setup_done && ST.intro_seen) updCheck(false);   // nicht bei der Ersteinrichtung dazwischenfunken
+}
+
 async function loadDriver() {
   const p = await api.profile();
   const used = p.profiles.filter(x => x.used);
@@ -469,6 +535,7 @@ async function boot() {
   const st = await api.state(); applyLang(st.lang || "en"); $("#langSel").value = LANG;
   await refresh(); loadDriver();
   setInterval(refresh, 4000);
+  startupUpdate();
 }
 // Fehler nie stillschweigend schlucken
 window.addEventListener("unhandledrejection", e => toast(String(e.reason && (e.reason.message || e.reason)), true));
@@ -511,6 +578,9 @@ const MOCK = (() => {
     host_console: async o => ({ text: o ? "" : "[13:02:11] Cars Race-O-Rama Online Server lauscht auf UDP-Port 27015  (Strg+C beendet)\n[13:02:12] Lobby: Raum online - Code 4821 (öffentlich gelistet)\n[13:02:40] Neuer Spieler TestB (#2)\n[13:02:42] TestB (#2) tritt Raum 1 bei (aid 1)\n", offset: 300, running: true }),
     host_console_window: async () => true,
     link_discord: async c => (c.length >= 4 ? { ok: true, user: "marlo" } : { ok: false, msg: "Code?" }),
+    update_check: async () => true, update_result: async () => null, set_update_check: async v => v, update_skip: async () => true,
+    update_status: async () => location.hash.includes("upd") ? { update: true, version: "1.0.0", can_install: true, page: "", notes: location.hash.includes("-de") ? "## Neu in 1.0.0\n\n- **Mac-Version** für Apple-Silicon-Macs\n- Launcher sucht beim Start nach **Updates** und installiert sie selbst\n- Ranked: `/rr` zeigt das letzte Rennen mit Zeiten\n\n## Behoben\n\n- Absturz zu viert auf Autovia 1\n- Firewall-Hinweis nach neuem Ordner" : "## New in 1.0.0\n\n- **Mac version** for Apple Silicon Macs\n- The launcher checks for **updates** on start and installs them itself\n- Ranked: `/rr` shows the last race with times\n\n## Fixed\n\n- Crash with four players on Autovia 1\n- Firewall hint after a new folder" } : { update: false },
+    update_start: async () => ({ ok: true }), update_progress: async () => { MOCK._p = (MOCK._p || 0) + 7e6; return MOCK._p < 5e7 ? { state: "download", done: MOCK._p, total: 49.7e6 } : { state: "installing" }; },
     pad_list: async () => ({ pads: [{ id: 0, name: "Xbox Wireless Controller" }], pad_ok: true, pad_error: "" }), set_unlock_all: async v => v, set_ranked: async v => v, open_url: async () => true, set_intro_seen: async () => true,
   };
 })();

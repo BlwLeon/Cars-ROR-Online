@@ -20,6 +20,8 @@ DEFAULTS = {
     "ranked": False,                 # Ranglisten-Funktionen anzeigen (Einstellungen → Allgemein)
     "ranked_seen": False,            # Hinweis zum Ranglistenmodus wurde schon gezeigt
     "intro_seen": False,             # "Erste Schritte" wurde schon gezeigt
+    "update_check": True,            # beim Start auf GitHub nach einer neuen Version suchen
+    "update_skip": "",               # diese Version nicht mehr anbieten ("Überspringen")
 }
 
 

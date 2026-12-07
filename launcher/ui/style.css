@@ -205,3 +205,16 @@ input.need { outline: 2px solid var(--accent, #ffbf3c); outline-offset: 2px; tra
 /* Ranglisten-Funktionen nur bei eingeschaltetem Schalter (Einstellungen → Allgemein) */
 body.noranked .rk { display: none !important; }
 .rklink { color: var(--accent, #ff8a1f); font-weight: 600; word-break: break-all; }
+
+/* ---------- Update ---------- */
+.updcard { width: min(600px, 92vw); padding: 24px 26px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: fade .25s ease; }
+.updnotes { max-height: min(44vh, 360px); overflow: auto; background: #12151c; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.updnotes h3, .updnotes h4 { color: var(--text); font-size: 14.5px; margin: 12px 0 4px; }
+.updnotes h3:first-child, .updnotes h4:first-child { margin-top: 0; }
+.updnotes ul { margin: 4px 0 8px; padding-left: 20px; }
+.updnotes b { color: var(--text); }
+.updnotes code { background: #1d212b; border-radius: 5px; padding: 0 5px; font-size: 12.5px; }
+.updnotes p { margin: 4px 0 8px; }
+.updbar { height: 8px; border-radius: 99px; background: #1d212b; overflow: hidden; margin-top: 14px; display: none; }
+.updbar.on { display: block; }
+.updbar i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .3s; }

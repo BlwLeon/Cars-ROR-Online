@@ -175,7 +175,8 @@
           </div>
           <div class="card">
             <h2 data-i="gen_about"></h2>
-            <div class="row" style="gap:12px;margin-bottom:12px"><img src="logo.svg" style="width:40px"><div><b>Race-O-Rama Online</b><div class="muted small" id="aboutVer"></div></div></div>
+            <div class="row" style="gap:12px;margin-bottom:12px"><img src="logo.svg" style="width:40px"><div style="flex:1"><b>Race-O-Rama Online</b><div class="muted small" id="aboutVer"></div></div><button class="btn ghost" id="btnUpdCheck" data-i="upd_check_now"></button></div>
+            <div class="tog"><div><span data-i="gen_upd"></span><small data-i="gen_upd_s"></small></div><label class="sw"><input type="checkbox" id="updOn"><i></i></label></div>
             <p class="muted small" style="line-height:1.55;margin:0" data-i="gen_legal"></p>
           </div>
         </div>
@@ -287,6 +288,20 @@
     <div class="row" style="justify-content:flex-end;gap:8px">
       <button class="btn ghost" id="rkCancel" data-i="rk_cancel"></button>
       <button class="btn primary" id="rkOk" data-i="rk_ok"></button>
+    </div>
+  </div>
+</div>
+<div class="overlay modal" id="updInfo">
+  <div class="card updcard">
+    <h2 id="updTitle"></h2>
+    <p class="muted small" style="margin:4px 0 12px" id="updSub"></p>
+    <div class="updnotes" id="updNotes"></div>
+    <div class="updbar" id="updBar"><i id="updFill"></i></div>
+    <p class="muted small" style="margin:10px 0 0;line-height:1.5;min-height:1em" id="updState"></p>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px" id="updBtns">
+      <button class="linkbtn" id="updSkip" data-i="upd_skip" style="margin-right:auto"></button>
+      <button class="btn ghost" id="updLater" data-i="upd_later"></button>
+      <button class="btn primary" id="updNow"></button>
     </div>
   </div>
 </div>
