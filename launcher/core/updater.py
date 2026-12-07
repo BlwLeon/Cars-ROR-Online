@@ -161,15 +161,25 @@ if %n% geq 60 goto go
 ping -n 2 127.0.0.1 >nul
 goto wait
 :go
+rem zusaetzlich warten, bis die alte Exe nicht mehr gesperrt ist (laufende Exe laesst sich nicht zum Schreiben oeffnen)
+set /a n=0
+:lock
+2>nul (>>"%RORM_DST%\RORM Online.exe" (call ))
+if not errorlevel 1 goto free
+set /a n+=1
+if %n% geq 30 goto free
+ping -n 2 127.0.0.1 >nul
+goto lock
+:free
 ping -n 2 127.0.0.1 >nul
 set /a try=0
 :copy
 set fail=0
-robocopy "%RORM_SRC%" "%RORM_DST%" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XD "%RORM_SRC%\user" /XF melonDS.toml *.sav *.ml? server_log*.txt server_portlog*.txt server_dslog*.txt lobby_status.json >> "%RORM_LOG%"
+robocopy "%RORM_SRC%" "%RORM_DST%" /E /R:5 /W:1 /NP /NFL /NDL /NJH /NJS /XD "%RORM_SRC%\user" /XF melonDS.toml *.sav *.ml? server_log*.txt server_portlog*.txt server_dslog*.txt lobby_status.json >> "%RORM_LOG%"
 if errorlevel 8 set fail=1
-robocopy "%RORM_SRC%\_internal" "%RORM_DST%\_internal" /MIR /R:2 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
+robocopy "%RORM_SRC%\_internal" "%RORM_DST%\_internal" /MIR /R:5 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
 if errorlevel 8 set fail=1
-if exist "%RORM_SRC%\server\_internal" robocopy "%RORM_SRC%\server\_internal" "%RORM_DST%\server\_internal" /MIR /R:2 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
+if exist "%RORM_SRC%\server\_internal" robocopy "%RORM_SRC%\server\_internal" "%RORM_DST%\server\_internal" /MIR /R:5 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
 if errorlevel 8 set fail=1
 if %fail%==0 goto ok
 set /a try+=1
