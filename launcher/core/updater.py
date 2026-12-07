@@ -3,8 +3,8 @@
 Ablauf (Windows, fertiges Paket):
   1. check()    GitHub-API "releases/latest" -> neuere Version als VERSION? (Patch Notes = Release-Text)
   2. download() Zip nach user/update/ laden (Größe + SHA-256 aus der API prüfen) und entpacken
-  3. install()  kleines PowerShell-Skript starten und den Launcher beenden. Das Skript wartet, bis Launcher,
-                Spiel und Server zu sind, kopiert die neuen Programmdateien über die alten (user/ bleibt
+  3. install()  kleines cmd-Skript starten (robocopy) und den Launcher beenden. Das Skript wartet, bis der
+                Launcher zu ist, kopiert die neuen Programmdateien über die alten (user/ bleibt
                 unangetastet, ebenso melonDS.toml und die Server-Logs) und startet den Launcher neu.
 Gleicher Ordner -> Windows-Firewall-Freigaben und Verknüpfungen bleiben gültig.
 
@@ -144,57 +144,87 @@ def download(info, job=None):
     raise ValueError("RORM Online.exe nicht in der Zip gefunden")
 
 
-# PowerShell-Skript für den Austausch. Läuft, nachdem der Launcher beendet ist.
-# robocopy /E kopiert alles Neue drüber; die Programm-Unterordner _internal (Launcher und Server) werden
-# gespiegelt (/MIR), damit keine Reste der alten Version liegen bleiben. user\ wird nie angefasst.
-PS1 = r'''
-param([int]$LauncherPid, [string]$Src, [string]$Dst, [string]$Log)
-function L($m) { Add-Content -Path $Log -Value ("[" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "] " + $m) }
-L "Warte auf das Ende des Launchers (PID $LauncherPid)"
-try { Wait-Process -Id $LauncherPid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
-foreach ($n in @("melonDS", "RORM-Server")) {
-  for ($i = 0; $i -lt 60 -and (Get-Process -Name $n -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Dst*" }); $i++) { Start-Sleep 1 }
-}
-Start-Sleep -Milliseconds 800
-$xf = @("melonDS.toml", "*.sav", "*.ml?", "server_log*.txt", "server_portlog*.txt", "server_dslog*.txt", "lobby_status.json")
-$ok = $true
-for ($try = 0; $try -lt 5; $try++) {
-  $ok = $true
-  robocopy $Src $Dst /E /R:2 /W:1 /NP /NFL /NDL /XD (Join-Path $Src "user") /XF $xf | Out-Null
-  if ($LASTEXITCODE -ge 8) { $ok = $false }
-  foreach ($sub in @("_internal", "server\_internal")) {
-    if (Test-Path (Join-Path $Src $sub)) {
-      robocopy (Join-Path $Src $sub) (Join-Path $Dst $sub) /MIR /R:2 /W:1 /NP /NFL /NDL | Out-Null
-      if ($LASTEXITCODE -ge 8) { $ok = $false }
-    }
-  }
-  if ($ok) { break }
-  L "Kopieren unvollständig (robocopy $LASTEXITCODE) – neuer Versuch"
-  Start-Sleep 2
-}
-if ($ok) { L "Update installiert" } else { L "FEHLER: Update nicht vollständig installiert" }
-Start-Process -FilePath (Join-Path $Dst "RORM Online.exe") -WorkingDirectory $Dst -ArgumentList ($(if ($ok) { "--updated" } else { "--update-failed" }))
-'''
+# Austausch-Skript (cmd + robocopy, nur Windows-Bordmittel, kein PowerShell: ein verstecktes PowerShell-Skript
+# mit "ExecutionPolicy Bypass" halten Virenscanner gern auf). Die Pfade kommen als Umgebungsvariablen (Unicode-sicher,
+# keine Anführungszeichen-Probleme), das Skript selbst ist reines ASCII.
+# robocopy /E kopiert alles Neue drüber; die Programm-Unterordner _internal (Launcher und Server) werden gespiegelt
+# (/MIR), damit keine Reste der alten Version liegen bleiben. user\ wird nie angefasst.
+CMD = r"""@echo off
+setlocal
+echo [%date% %time%] install.cmd gestartet, warte auf Launcher (PID %RORM_PID%)>> "%RORM_LOG%"
+set /a n=0
+:wait
+tasklist /fi "PID eq %RORM_PID%" /nh 2>nul | find " %RORM_PID% " >nul
+if errorlevel 1 goto go
+set /a n+=1
+if %n% geq 60 goto go
+ping -n 2 127.0.0.1 >nul
+goto wait
+:go
+ping -n 2 127.0.0.1 >nul
+set /a try=0
+:copy
+set fail=0
+robocopy "%RORM_SRC%" "%RORM_DST%" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XD "%RORM_SRC%\user" /XF melonDS.toml *.sav *.ml? server_log*.txt server_portlog*.txt server_dslog*.txt lobby_status.json >> "%RORM_LOG%"
+if errorlevel 8 set fail=1
+robocopy "%RORM_SRC%\_internal" "%RORM_DST%\_internal" /MIR /R:2 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
+if errorlevel 8 set fail=1
+if exist "%RORM_SRC%\server\_internal" robocopy "%RORM_SRC%\server\_internal" "%RORM_DST%\server\_internal" /MIR /R:2 /W:1 /NP /NFL /NDL /NJH /NJS >> "%RORM_LOG%"
+if errorlevel 8 set fail=1
+if %fail%==0 goto ok
+set /a try+=1
+echo [%date% %time%] Kopieren unvollstaendig - neuer Versuch %try%>> "%RORM_LOG%"
+if %try% geq 5 goto bad
+ping -n 3 127.0.0.1 >nul
+goto copy
+:ok
+echo [%date% %time%] Update installiert>> "%RORM_LOG%"
+start "" /d "%RORM_DST%" "%RORM_DST%\RORM Online.exe" --updated
+exit /b 0
+:bad
+echo [%date% %time%] FEHLER: Update nicht vollstaendig installiert>> "%RORM_LOG%"
+start "" /d "%RORM_DST%" "%RORM_DST%\RORM Online.exe" --update-failed
+exit /b 1
+"""
 
 
 def install(new_dir):
-    """Startet den Austausch und kehrt sofort zurück; der Aufrufer beendet danach den Launcher."""
+    """Startet den Austausch und kehrt zurück, sobald das Skript nachweislich läuft; der Aufrufer beendet danach
+    den Launcher. Startet es nicht (z. B. von einem Virenscanner blockiert), gibt es einen Fehler statt eines
+    geschlossenen Launchers ohne Update."""
     if not CAN_INSTALL:
         raise RuntimeError("Automatisches Update nur im fertigen Windows-Paket")
     if not new_dir or not os.path.exists(os.path.join(new_dir, "RORM Online.exe")):
         raise RuntimeError("Update nicht heruntergeladen")
-    ps1 = os.path.join(UPD_DIR, "install.ps1")
-    with open(ps1, "w", encoding="utf-8-sig") as f:
-        f.write(PS1)
+    script = os.path.join(UPD_DIR, "install.cmd")
+    with open(script, "w", encoding="ascii", newline="\r\n") as f:
+        f.write(CMD)
+    env = dict(os.environ, RORM_SRC=new_dir, RORM_DST=paths.BASE, RORM_LOG=LOG, RORM_PID=str(os.getpid()))
     _log(f"Starte Installation: {new_dir} -> {paths.BASE}")
-    flags = 0x08000000 | 0x00000008          # CREATE_NO_WINDOW | DETACHED_PROCESS
-    subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", ps1,
-                      "-LauncherPid", str(os.getpid()), "-Src", new_dir, "-Dst", paths.BASE, "-Log", LOG],
-                     creationflags=flags, close_fds=True, cwd=UPD_DIR)
+    size0 = os.path.getsize(LOG) if os.path.exists(LOG) else 0
+    cmdline = f'cmd.exe /d /s /c ""{script}""'
+    NO_WINDOW, NEW_GROUP, BREAKAWAY = 0x08000000, 0x00000200, 0x01000000
+    try:      # aus einem evtl. vorhandenen Job-Objekt lösen, sonst stirbt das Skript mit dem Launcher
+        p = subprocess.Popen(cmdline, env=env, cwd=UPD_DIR, creationflags=NO_WINDOW | NEW_GROUP | BREAKAWAY, close_fds=True)
+    except OSError:
+        p = subprocess.Popen(cmdline, env=env, cwd=UPD_DIR, creationflags=NO_WINDOW | NEW_GROUP, close_fds=True)
+    for _ in range(50):                      # bis zu 5 s: hat sich das Skript gemeldet?
+        time.sleep(0.1)
+        if os.path.exists(LOG) and os.path.getsize(LOG) > size0 + 20:
+            try:
+                if "install.cmd gestartet" in open(LOG, encoding="utf-8", errors="replace").read()[size0:]:
+                    return
+            except OSError:
+                pass
+        if p.poll() is not None:
+            break
+    rc = p.poll()
+    _log(f"Installationsskript startet nicht (Rückgabe {rc})")
+    raise RuntimeError("Das Installationsskript konnte nicht gestartet werden (Virenscanner?). Bitte die neue Version von der Release-Seite laden.")
 
 
 def cleanup():
     """Nach einem erfolgreichen Update den Download-Ordner aufräumen (Log bleibt)."""
-    for n in ("new", "update.zip", "install.ps1"):
+    for n in ("new", "update.zip", "install.cmd", "install.ps1"):
         p = os.path.join(UPD_DIR, n)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
