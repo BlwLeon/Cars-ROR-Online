@@ -73,8 +73,8 @@ Server-Log, `null` = Strecke hat nur eine Variante). Weitere Einstellungen: `tra
 ohne Abstimmung), `glitchShare` (Anteil Glitch-Rennen), `maxTrackRepeat` (1 = keine Strecke doppelt in einem Paket; nur bei
 mehr Rennen als Varianten im Pool wird automatisch wiederholt), `enforceTracks` (falsche Strecke nicht werten).
 Varianten ohne Glitch-Abkürzung tragen im Pool `"noGlitch": true` (Mine Shaft, Tailfin Pass 2, Radiator Springs 3,
-Speedway): Sie werden nie als Glitch-Rennen gelost, sondern immer als No-Glitch. `"noGlitchFFA": true` (Ornament Valley 1,
-Santa Carburera 3): Glitch nur im 2v2 möglich, im FFA immer No-Glitch. `"tornado": true` (Tailfin Pass 1 und 3,
+Speedway): Sie werden nie als Glitch-Rennen gelost, sondern immer als No-Glitch. `"noGlitchFFA": true` (Santa
+Carburera 3): Glitch nur im 2v2 möglich, im FFA immer No-Glitch. `"tornado": true` (Tailfin Pass 1 und 3,
 Ornament Valley 3, Radiator Springs 3): Der Tornado-Speed-Glitch ist dort auch im No-Glitch erlaubt, Anzeige `🚫 No-Glitch 🌪️`;
 als Glitch-Rennen unverändert `⚡ Glitch`.
 Ohne `trackPool` wählt der Host frei wie bisher.

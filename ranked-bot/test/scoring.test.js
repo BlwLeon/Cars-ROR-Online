@@ -127,18 +127,20 @@ test('/track: Bestzeiten je Variante, /rr: Ergebnis mit Zeiten', () => {
 test('noGlitchFFA: im FFA nie Glitch, im 2v2 weiterhin möglich', () => {
   const { makePlan } = require('../src/tracks');
   const pool = require('../config.example.json').ranked.trackPool;
-  assert.deepStrictEqual(pool.filter((t) => t.noGlitchFFA).map((t) => t.name).sort(), ['Ornament Valley 1', 'Santa Carburera 3']);
+  assert.deepStrictEqual(pool.filter((t) => t.noGlitchFFA).map((t) => t.name).sort(), ['Santa Carburera 3']);
   let seed = 11; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  let g2v2 = 0;
+  let g2v2 = 0, gOv1Ffa = 0;
   for (let k = 0; k < 400; k++) {
     for (const e of makePlan(pool, 8, { glitchShare: 0.5, format: 'FFA' }, rng)) {
-      if (['Ornament Valley 1', 'Santa Carburera 3'].includes(e.name)) assert.strictEqual(e.glitch, false);
+      if (e.name === 'Santa Carburera 3') assert.strictEqual(e.glitch, false);
+      if (e.name === 'Ornament Valley 1' && e.glitch) gOv1Ffa++;
     }
     for (const e of makePlan(pool, 8, { glitchShare: 0.5, format: '2v2' }, rng)) {
-      if (['Ornament Valley 1', 'Santa Carburera 3'].includes(e.name) && e.glitch) g2v2++;
+      if (e.name === 'Santa Carburera 3' && e.glitch) g2v2++;
     }
   }
-  assert.ok(g2v2 > 0, 'im 2v2 kommen diese Strecken auch als Glitch vor');
+  assert.ok(g2v2 > 0, 'im 2v2 kommt Santa Carburera 3 auch als Glitch vor');
+  assert.ok(gOv1Ffa > 0, 'Ornament Valley 1 kommt im FFA wieder als Glitch vor');
 });
 
 test('tornado: No-Glitch-Kennzeichnung mit 🌪️, Glitch unverändert', () => {
