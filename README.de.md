@@ -13,11 +13,12 @@
   <a href="README.md">🇬🇧 English version</a>
 </p>
 
-> **Status: Beta 8** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
+> **Status: Beta 9** ([Änderungen](../../releases)). Alles hier Beschriebene funktioniert und wurde mit 4 Spielern aus verschiedenen Netzwerken
 > getestet – mit kleinen Ecken und Kanten ist aber zu rechnen. Fehlermeldungen sind sehr willkommen
 > (siehe [Mithelfen](#mithelfen)).
 >
-> **Neu in Beta 8:** Der Launcher [aktualisiert sich selbst](#aktualisieren). Beta 7 brachte den [Ranked-Modus](#ranked-community-discord)
+> **Neu in Beta 9:** **Time Trial** – ein Knopf neben *Raum beitreten*, der das Spiel offline direkt im Hauptmenü startet,
+> um Strecken ohne Server zu üben. Beta 8 brachte den [selbst aktualisierenden Launcher](#aktualisieren), Beta 7 brachte den [Ranked-Modus](#ranked-community-discord)
 > mit dem Community-Discord, und seit Beta 6 geht online **ohne VPN** – Raum hosten und einen 4-stelligen Raumcode weitergeben.
 
 ---
@@ -62,6 +63,8 @@ startet das Spiel mit einem Klick.
 * 🏁 **Online-Rennen mit bis zu 4 Spielern** – inklusive Grand Prix, Kollisionen und Überholen
 * 🖱️ **Spielen mit einem Klick** – *Raum hosten* oder *Raum beitreten*: Das Spiel überspringt Titelbild,
   Profilauswahl und Menüs und landet direkt in der Lobby
+* ⏱️ **Time Trial** – der Knopf *Time Trial* startet das Spiel offline mit deiner Online-Lizenz direkt im Hauptmenü:
+  Strecken üben, kein Server nötig
 * 🌍 **Online-Räume ohne VPN** – mit *Auch online anbieten* hosten und den 4-stelligen Raumcode weitergeben,
   oder einen öffentlichen Raum aus der Liste wählen. Keine Konten, keine Portfreigabe
 * 🔍 **Automatische Server-Suche** – Server deiner Freunde erscheinen von selbst: über Tailscale, im LAN und in

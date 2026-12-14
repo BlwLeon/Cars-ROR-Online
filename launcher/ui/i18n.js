@@ -6,7 +6,7 @@ const I18N = {
     nav_play: "Play", nav_server: "Server", nav_settings: "Settings", nav_profile: "Profile",
     side_server: "Server", side_hosting: "You are hosting", version: "Version",
     play_title: "Ready to race?", play_sub: "Start the game – the connection to the server runs automatically in the background.",
-    play_server: "Server", play_addr: "Address", play_driver: "Driver", play_btn: "Play", play_host: "Host a room", play_join: "Join a room",
+    play_server: "Server", play_addr: "Address", play_driver: "Driver", play_btn: "Play", play_host: "Host a room", play_join: "Join a room", play_trial: "Time Trial", play_trial_tip: "Practice the tracks offline – no server needed",
     play_running: "Game is running…", play_nomelon: "melonDS is missing in the “melonDS” folder", play_started: "Game is starting – have fun!",
     play_noprofile: "no profile yet", play_crash: "melonDS closed right after starting (code {c}). Details: user\\launcher_log.txt",
     step1_t: "Host", step1: "Click <i>Host a room</i> – the game goes straight to hosting. Then open the room.",
@@ -99,7 +99,7 @@ const I18N = {
     nav_play: "Spielen", nav_server: "Server", nav_settings: "Einstellungen", nav_profile: "Profil",
     side_server: "Server", side_hosting: "Du hostest", version: "Version",
     play_title: "Bereit zum Rennen?", play_sub: "Starte das Spiel – die Verbindung zum Server läuft automatisch im Hintergrund.",
-    play_server: "Server", play_addr: "Adresse", play_driver: "Fahrer", play_btn: "Spielen", play_host: "Raum hosten", play_join: "Raum beitreten",
+    play_server: "Server", play_addr: "Adresse", play_driver: "Fahrer", play_btn: "Spielen", play_host: "Raum hosten", play_join: "Raum beitreten", play_trial: "Time Trial", play_trial_tip: "Strecken offline üben – kein Server nötig",
     play_running: "Spiel läuft…", play_nomelon: "melonDS fehlt im Ordner „melonDS“", play_started: "Spiel startet – viel Spaß!",
     play_noprofile: "noch kein Profil", play_crash: "melonDS wurde direkt nach dem Start beendet (Code {c}). Details: user\\launcher_log.txt",
     step1_t: "Host", step1: "Klicke <i>Raum hosten</i> – das Spiel springt direkt zum Hosten. Dann den Raum öffnen.",
@@ -201,4 +201,5 @@ function applyLang(lang) {
   document.querySelectorAll("[data-i]").forEach(el => el.textContent = t(el.dataset.i));
   document.querySelectorAll("[data-ih]").forEach(el => el.innerHTML = t(el.dataset.ih));
   document.querySelectorAll("[data-ip]").forEach(el => el.placeholder = t(el.dataset.ip));
+  document.querySelectorAll("[data-it]").forEach(el => el.title = t(el.dataset.it));
 }

@@ -1,6 +1,6 @@
 # Projektstand
 
-Stand: 14. Dezember 2026 · Launcher **1.0.0-beta8** · Mod **R16** · Ranked-Bot auf dem Pi in Betrieb.
+Stand: 14. Dezember 2026 · Launcher **1.0.0-beta9** · Mod **R17** · Ranked-Bot auf dem Pi in Betrieb.
 Diese Datei ist das Gedächtnis zwischen Sitzungen: nach größeren Änderungen aktualisieren.
 
 ## Was fertig ist
@@ -28,11 +28,17 @@ Diese Datei ist das Gedächtnis zwischen Sitzungen: nach größeren Änderungen 
 | beta6 | Online-Räume ohne VPN, Vorausberechnung der Gegner, viele Launcher-Verbesserungen |
 | beta7 | Ranked-Modus, Autovia-Absturz zu viert behoben (Speicher R15 142 KB → R16 83 KB), Firewall-Hinweis, eigene Zertifikate (certifi) |
 | beta8 | Updater, eigener Oberflächen-Port pro Installation, neuer Discord-Link |
+| beta9 | Time Trial (offline üben, ohne Server), Mod R17 |
 
-Beta 7 und Beta 8 spielen zusammen (beide R16). Auf Beta 8 musste jeder einmal per Zip umsteigen; danach
+Beta 7 und Beta 8 spielen zusammen (beide R16). **Beta 9 (R17) sieht Räume von Beta 8 nicht mehr** – der Updater bringt
+alle beim nächsten Start auf Beta 9. Auf Beta 8 musste jeder einmal per Zip umsteigen; danach
 laufen Updates über den Updater.
 
 ## Offen / als Nächstes
+
+* **Time Trial-Knopf** (Beta 9, R17, vom Inhaber getestet: funktioniert): Knopf neben *Raum beitreten* startet das Spiel offline mit dem
+  Online-Profil direkt im Hauptmenü, ohne Server. Patch-Änderung klein (`qol.c`, Modus 4) → `./patch/build.sh` muss laufen und
+  `patch/net.elf` neu eingecheckt werden; MOD_VER ist auf R17 erhöht (beta8-Räume sind dann nicht mehr sichtbar).
 
 * Der Inhaber hat **weitere Funktionen im Kopf**, die vor dem Mac-Test kommen sollen – nachfragen, nicht raten.
 * **Mac-Test** steht aus. Branch `mac-test` ist noch auf dem Stand von Beta 7 (ohne Updater). Vor dem Test

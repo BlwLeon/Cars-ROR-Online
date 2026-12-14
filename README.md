@@ -13,10 +13,11 @@
   <a href="README.de.md">🇩🇪 Deutsche Version</a>
 </p>
 
-> **Status: beta 8** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
+> **Status: beta 9** ([changelog](../../releases)). Everything described here works and has been tested with 4 players on different networks,
 > but expect rough edges. Bug reports are very welcome (see [Contributing](#contributing--help-wanted)).
 >
-> **New in beta 8:** the launcher [updates itself](#updating). Beta 7 brought [ranked mode](#ranked-community-discord)
+> **New in beta 9:** **Time Trial** – a button next to *Join a room* that starts the game offline, straight in the main
+> menu, to practice the tracks without a server. Beta 8 added the [self-updating launcher](#updating), beta 7 brought [ranked mode](#ranked-community-discord)
 > with the community Discord, and since beta 6 you can play online **without a VPN** – host a room and share a 4-digit room code.
 
 ---
@@ -58,6 +59,8 @@ starts the game with one click.
 * 🏁 **Online races for up to 4 players** – including full Grand Prix, collisions and overtaking
 * 🖱️ **One-click play** – *Host a room* or *Join a room*: the game skips the title screen, profile selection and
   menus and lands directly in the lobby
+* ⏱️ **Time Trial** – the *Time Trial* button starts the game offline with your online license straight in the main
+  menu: practice the tracks, no server needed
 * 🌍 **Online rooms without a VPN** – host with *Also offer online* and share the 4-digit room code, or pick a
   public room from the list. No accounts, no port forwarding
 * 🔍 **Automatic server search** – servers of your friends appear by themselves: via Tailscale, in your LAN and

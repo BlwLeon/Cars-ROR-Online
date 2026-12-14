@@ -159,6 +159,8 @@ GetSharedDataAddress: Offset = popcount(aidBitmap & ((1<<aid)-1)) * [info+0x810]
   9 MainMenu (MPButton 0x0205659C). WifiLobbyMenuTask RootMenu: MultiCardHost 0x0204DBC8, Join 0x0204DBEC,
   SingleCardHost 0x0204DC10 (wird ausgeblendet).
 - CRNETCFG +56 auto_mode (0 aus, 1 MP-Menü, 2 Host, 3 Join), +57 auto_profile (0xFF = keins). Debug "CRQOLDBG".
+  Modus 4 = **Time Trial** (offline): Press Start → Profil → Hauptmenü, dort stehen bleiben (MPButton wird nicht gedrückt).
+  Der Launcher startet ihn ohne Server/Lobby (`play("trial")`, Knopf *Time Trial* neben *Raum beitreten*), unabhängig von „Menü-Automatik“.
 
 ## Freischaltungen / Spielstand-Profil (0x9C Byte, im RAM: Spielobjekt 0x0203E738() + 0x0C + i*0x9C, aktiv: +0x31C)
 - +0x00 0x12345678, +0x04 u16 0x01A7, +0x06+i Medaille Story-Ereignis i (21; 1 Gold/6P, 2 Silber/4P, 3 Bronze/2P)

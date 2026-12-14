@@ -1,6 +1,6 @@
 # Entwickler-Notizen
 
-Stand: Beta 8 (Launcher `1.0.0-beta8`, Mod `R16`), Dezember 2026. Für die Weiterarbeit an einem anderen PC.
+Stand: Beta 9 (Launcher `1.0.0-beta9`, Mod `R17`), Dezember 2026. Für die Weiterarbeit an einem anderen PC.
 Einstieg für Claude Code: `CLAUDE.md`; Projektstand `docs/STATUS.md`, Abläufe `docs/WORKFLOW.md`, Bot `docs/RANKED.md`.
 
 ## Grundregeln des Projekts
@@ -103,7 +103,7 @@ Umgebungsvariablen) und beendet sich. Das Skript wartet auf den Launcher, kopier
 `docs/release-notes/v<Version>.md`; der Launcher zeigt den Teil vor `---` (Englisch) bzw. danach (Deutsch).
 Jede Installation hat einen eigenen Port für die Oberfläche (`_ui_port`, aus dem Ordnerpfad).
 
-## Offene Punkte (Stand Beta 8)
+## Offene Punkte (Stand Beta 9)
 
 * Playtest der Vorausberechnung mit mehreren Leuten an verschiedenen Anschlüssen (Schalter an/aus vergleichen).
 * macOS-Version in ein Release aufnehmen, sobald am Mac getestet (Lobby, Konsole, Controller).

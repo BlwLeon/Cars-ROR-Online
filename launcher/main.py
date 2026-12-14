@@ -43,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import paths, settings, rom, melon, servers, save, history, pad, i18n, nat, updater  # noqa: E402
 from core.i18n import T  # noqa: E402
 
-VERSION = "1.0.0-beta8"
+VERSION = "1.0.0-beta9"
 RANKED_DISCORD = "https://discord.gg/J65zgFV8b9"   # Community-Discord für den Ranglistenmodus (permanenter Link)
 RANKED_LINKS = {RANKED_DISCORD}
 
@@ -397,17 +397,20 @@ class Api:
             profs0 = save.profiles() if os.path.exists(paths.SAVE) else []
             if not (self.s.get("player_name") or "").strip() and not any(p["used"] and p["name"] for p in profs0):
                 return {"ok": False, "need_name": True, "msg": T("need_name")}
+            trial = mode == "trial"      # Time Trial: offline üben, kein Server/keine Lobby nötig
             srv = self.s["server"]
-            if srv.get("lobby") and not self._relay.running:     # Lobby-Raum: Verbindung (neu) aufbauen
-                err = self._join(srv["lobby"])
-                if err:
-                    return {"ok": False, "offline": True, "msg": err}
-            info = servers.probe(srv["address"], srv["port"], timeout=2.0)
-            self.srv_info = info
-            if info is None:
-                return {"ok": False, "offline": True,
-                        "msg": T("server_offline", n=srv.get("name") or srv["address"], a=f'{srv["address"]}:{srv["port"]}')}
-            ip = rom.set_server(srv["address"], srv["port"])
+            ip = None
+            if not trial:
+                if srv.get("lobby") and not self._relay.running:     # Lobby-Raum: Verbindung (neu) aufbauen
+                    err = self._join(srv["lobby"])
+                    if err:
+                        return {"ok": False, "offline": True, "msg": err}
+                info = servers.probe(srv["address"], srv["port"], timeout=2.0)
+                self.srv_info = info
+                if info is None:
+                    return {"ok": False, "offline": True,
+                            "msg": T("server_offline", n=srv.get("name") or srv["address"], a=f'{srv["address"]}:{srv["port"]}')}
+                ip = rom.set_server(srv["address"], srv["port"])
             profs = save.profiles() if os.path.exists(paths.SAVE) else []
             used = [p for p in profs if p["used"]]
             slot = used[0]["slot"] if used else None
@@ -420,7 +423,7 @@ class Api:
                     self.s["player_name"] = save.profiles()[slot]["name"]
                     settings.save(self.s)
                 used = [p for p in save.profiles() if p["used"]]
-            auto = {"host": 2, "join": 3}.get(mode, 1) if self.s.get("auto_nav", True) else 0
+            auto = 4 if trial else ({"host": 2, "join": 3}.get(mode, 1) if self.s.get("auto_nav", True) else 0)
             rom.set_auto(auto, slot)
             rom.set_pred(self.s.get("predict", True))
             names = [p["name"] for p in used if p["slot"] == slot] or [p["name"] for p in used]
@@ -428,8 +431,9 @@ class Api:
             melon.start(paths.ROM_OUT, melon.get_display().get("fullscreen", False))
             # dem Server den Fahrernamen zu dieser MAC nennen (für Rennverlauf/Statistik)
             nm = names[0] if names else ""
-            threading.Thread(target=lambda: servers.fetch_history(srv["address"], srv["port"], self.s["mac"], nm),
-                             daemon=True).start()
+            if not trial:
+                threading.Thread(target=lambda: servers.fetch_history(srv["address"], srv["port"], self.s["mac"], nm),
+                                 daemon=True).start()
             return {"ok": True, "ip": ip}
         except OSError as e:
             return {"ok": False, "msg": T("server_unresolvable", e=e)}

@@ -96,5 +96,9 @@ void qol_tick(u8 auto_mode, u8 auto_profile) {
         g_q.step = 5; done = 1;
         return;
     }
+    if (k == K_MP && auto_mode == 4) {  // Time Trial (offline): im Hauptmenü stehen bleiben, nicht ins Mehrspieler-Menü
+        g_q.step = 4; done = 1;
+        return;
+    }
     if (press(k)) g_q.step = k + 1;
 }

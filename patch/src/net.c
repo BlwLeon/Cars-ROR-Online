@@ -6,7 +6,7 @@ struct netcfg {
     u8 my_ip[4], gw_ip[4], srv_ip[4];
     u16 srv_port, my_port;
     char ssid[32];     // leer = erster offener Access Point
-    u8 auto_mode;      // Launcher: 0 = aus, 1 = bis Mehrspieler-Menü, 2 = direkt Host, 3 = direkt Beitreten
+    u8 auto_mode;      // Launcher: 0 = aus, 1 = bis Mehrspieler-Menü, 2 = direkt Host, 3 = direkt Beitreten, 4 = nur bis Hauptmenü (Time Trial offline)
     u8 auto_profile;   // Launcher: Profil-Platz 0..2 (0xFF = nicht automatisch wählen)
     u8 rsv[2];
 };

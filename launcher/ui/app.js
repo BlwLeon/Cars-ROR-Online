@@ -50,7 +50,7 @@ async function refresh() {
   $("#btnHost").disabled = ST.hosting;
   if (!$("#hostNameIn").value) $("#hostNameIn").value = ST.server_name;
   $("#playState").textContent = ST.playing ? t("play_running") : (ST.melon ? "" : t("play_nomelon"));
-  $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = ST.playing || !ST.melon;
+  $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = $("#btnTrialPlay").disabled = ST.playing || !ST.melon;
   $("#autoNav").checked = ST.auto_nav;
   $("#predict").checked = ST.predict !== false;
   $("#unlockAll").checked = ST.unlock_all;
@@ -82,7 +82,7 @@ $("#btnPickRom").onclick = async () => {
 
 // ---------------- Spielen ----------------
 async function play(mode) {
-  $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = true;
+  $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = $("#btnTrialPlay").disabled = true;
   let r = await api.play(mode);
   if (!r.ok && r.need_rom) {          // Original-ROM für den neuen Patch erneut auswählen, dann nochmal starten
     toast(r.msg, true);
@@ -96,7 +96,7 @@ async function play(mode) {
     toast(r.msg, true);
     $(`.nav button[data-p="profile"]`).click();
     setTimeout(() => { const i = $("#driverName"); i.focus(); i.classList.add("need"); setTimeout(() => i.classList.remove("need"), 2500); }, 300);
-    $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = false;
+    $("#btnHostPlay").disabled = $("#btnJoinPlay").disabled = $("#btnTrialPlay").disabled = false;
     return;
   }
   if (!r.ok) { toast(r.msg, true); if (r.offline) refresh(); } else toast(t("play_started"));
@@ -104,6 +104,7 @@ async function play(mode) {
 }
 $("#btnHostPlay").onclick = () => play("host");
 $("#btnJoinPlay").onclick = () => play("join");
+$("#btnTrialPlay").onclick = () => play("trial");
 $("#autoNav").onchange = async () => { await api.set_auto_nav($("#autoNav").checked); toast(t("saved")); };
 $("#predict").onchange = async () => { await api.set_predict($("#predict").checked); toast(t("saved")); };
 $("#unlockAll").onchange = async () => { await api.set_unlock_all($("#unlockAll").checked); toast(t("saved")); };

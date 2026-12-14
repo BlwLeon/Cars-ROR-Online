@@ -76,7 +76,7 @@ def elf_hash():
 
 
 def set_auto(mode, profile):
-    """mode: 0 aus, 1 bis Mehrspieler-Menü, 2 direkt Host, 3 direkt Beitreten; profile: 0..2 oder None."""
+    """mode: 0 aus, 1 bis Mehrspieler-Menü, 2 direkt Host, 3 direkt Beitreten, 4 nur bis Hauptmenü (Time Trial); profile: 0..2 oder None."""
     with open(paths.ROM_OUT, "r+b") as f:
         rom = f.read()
         i = rom.find(b"CRNETCFG")

@@ -4,7 +4,7 @@ Online-Mehrspieler-Mod für *Cars Race-O-Rama* (Nintendo DS, EU, Spielcode `B6OP
 Windows-Launcher (melonDS) + Cloudflare-Lobby + Ranked-Discord-Bot. Repo: `BlwLeon/Cars-ROR-Online` (öffentlich),
 Website: https://blwleon.github.io/Cars-ROR-Online/
 
-Aktueller Stand: **Launcher 1.0.0-beta8, Mod R16** (Dezember 2026). Plan: noch ein paar Betas (≈ beta10), dann 1.0.0.
+Aktueller Stand: **Launcher 1.0.0-beta9, Mod R17** (Dezember 2026). Plan: noch ein paar Betas (≈ beta10), dann 1.0.0.
 
 ## Lies zuerst
 
