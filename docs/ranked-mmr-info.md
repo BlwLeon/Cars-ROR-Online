@@ -2,13 +2,12 @@
 
 # 🏆 Ranked – how MMR works
 
-**Everyone starts at 1000 MMR** (⬜ Silver).
+**Everyone starts at 1000 MMR.**
 
 **1. Points per race** (FFA and 2v2)
 🥇 15 · 🥈 11 · 🥉 7 · 4th 2
 If you DNF, you keep the points of the place the game gave you. Not being in the race at all = 0.
-Lost connection and ended up last? `/dcpoints` gives you last-place points +2 for that race.
-In 2v2 your two scores are added together for the team (1st + 4th = 17 is just behind 2nd + 3rd = 18).
+In 2v2 your two scores are added together for the team (1st + 4th = 17 loses narrowly to 2nd + 3rd = 18).
 
 **2. Final placement**
 After all races (default 8), everyone is ranked by total points (2v2: team points). Equal points = equal place.
@@ -29,27 +28,29 @@ Every player is compared with every opponent, one pair at a time (2v2: team vs. 
 
 # 📊 Examples (after placement, 8 races, everyone at 1000)
 
-**FFA, close event** (90 / 80 / 60 / 50 points)
+**FFA, close event** (85 / 75 / 65 / 55 points)
 🥇 **+18** · 🥈 **+6** · 🥉 **−6** · 4th **−18**
 
-**FFA, one player dominates** (120 / 64 / 48 / 24)
-🥇 **+22** · 🥈 **+5** · 🥉 **−7** · 4th **−20**
+**FFA, one player dominates** (120 / 72 / 56 / 32)
+🥇 **+21** · 🥈 **+6** · 🥉 **−7** · 4th **−20**
 
 **Same close event, but the 700 player wins**
-🥇 700 → **+31** (big upset bonus)
+🥇 700 → **+30** (big upset bonus)
 
 **Same close event, but the 1300 player wins**
-🥇 1300 → only **+6** (they were expected to win)
+🥇 1300 → only **+5** (they were expected to win)
 
-**2v2, 200 vs. 168 team points**
+**2v2, 150 vs. 130 team points**
 Winners **+17** each · Losers **−17** each
 
 # 🎖️ Ranks
 🟫 Bronze  0 – 899
-⬜ Silver  900 – 1099  ← start
+⬜ Silver  900 – 1099
 🟨 Gold  1100 – 1299
 🟦 Platinum  1300 – 1499
 💎 Diamond  1500+
+
+New members are **Placement** until their first rated event.
 
 *`/mmr` shows your rating, rank and stats · `/leaderboard` shows the top 20.*
 

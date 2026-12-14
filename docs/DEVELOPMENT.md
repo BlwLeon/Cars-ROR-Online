@@ -1,6 +1,7 @@
 # Entwickler-Notizen
 
-Stand: Beta 8 (Launcher `1.0.0-beta8`, Mod `R16`), November 2026. Für die Weiterarbeit an einem anderen PC.
+Stand: Beta 8 (Launcher `1.0.0-beta8`, Mod `R16`), Dezember 2026. Für die Weiterarbeit an einem anderen PC.
+Einstieg für Claude Code: `CLAUDE.md`; Projektstand `docs/STATUS.md`, Abläufe `docs/WORKFLOW.md`, Bot `docs/RANKED.md`.
 
 ## Grundregeln des Projekts
 
@@ -19,7 +20,9 @@ Stand: Beta 8 (Launcher `1.0.0-beta8`, Mod `R16`), November 2026. Für die Weite
 | `launcher/` | Launcher (Python + pywebview, Oberfläche in `ui/`). `core/rom.py` patcht die ROM und schreibt `CRNETCFG`, `core/melon.py` melonDS-Konfig, `core/servers.py` Suche/Hosten/Konsole, `core/nat.py` Lobby-Client + Weiterleiter (`ClientRelay`, 127.0.0.1:27016), `core/pad.py` Controller (SDL). |
 | `lobby-worker/` | Cloudflare Worker für Online-Räume – siehe `lobby-worker/README.md`. |
 | `tools/` | `read_vwm.py` (Zustand aus Savestate), `ds_messfahrt.py` + `vorfuehrfahrt.py` (automatische Testfahrten, Windows). |
-| `docs/` | `RE_NOTES.md` (Spiel-Interna, Adressen, Fahrzeugblock), `TESTS.md`, `release-notes/`. |
+| `docs/` | `STATUS.md` (Projektstand), `WORKFLOW.md` (Abläufe), `RANKED.md` (Bot-Interna), `RE_NOTES.md` (Spiel-Interna, Adressen, Fahrzeugblock), `TESTS.md`, `ranked-mmr-info.md` (MMR-Erklärung für Discord), `release-notes/`. |
+| `ranked-bot/` | Ranked-Discord-Bot (Node.js), siehe `docs/RANKED.md`. |
+| `website/` | GitHub-Pages-Seite (Download, Anleitung, FAQ). |
 
 ### `CRNETCFG` (vom Launcher in die gepatchte ROM geschrieben)
 
@@ -32,7 +35,7 @@ Offset 16: Server-IP (4) + Port (2) · 56: Auto-Navigation (0 aus, 1 Menü, 2 Ho
   `main.py`). Nutzt `patch/net.elf` und `server/server.py` direkt aus dem Repo; patcht die ROM neu, sobald sich
   `net.elf` ändert (Hash in `user/launcher.json`).
 * **Patch bauen:** `./patch/build.sh` (clang + ld.lld). Danach den Launcher neu starten.
-* **UI im Browser ansehen:** `launcher/ui/index.html#mock-de` (Varianten: `#mock-de-host`, `-off`, `-setup`, `-intro`)
+* **UI im Browser ansehen:** `launcher/ui/index.html#mock-de` (Varianten: `#mock-de-host`, `-off`, `-setup`, `-intro`, `-ranked`, `-upd`)
   – läuft ohne Python mit Testdaten.
 * **Mehrere Spieler auf einem PC:** je Spieler ein eigener Launcher-Ordner (eigenes `user/`), z. B. die Testordner
   `F:\Modding\CarsRORM\Test_Beta2\Spieler_A..D` (Entwicklungsmodus, `rom_source` zeigt auf die eigene ROM).
@@ -63,9 +66,9 @@ Ordner `ranked-bot/` (Node.js), Anleitung in `ranked-bot/README.md`. Ablauf: `/l
 *Profil → Discord*) → Queue `/c` `/ch` `/d` → Lobby-Kanal, Abstimmung FFA/2v2 → Host startet den Server mit
 **Ranked-Code** (`server.py --ranked CODE`, im Launcher Feld unter *Selbst hosten*) → der Server schickt nach jedem
 Rennen (16 s Nachfrist für späte Zielmeldungen) das Ergebnis über die Lobby-Verbindung → Worker → Bot → Tabelle,
-nach 8 Rennen MMR. Punkte 15/11/7/2, Start-MMR 1000. Test ohne Discord: `cd ranked-bot && npm test`.
-Läuft auf einem Raspberry Pi (`ranked-bot/setup-pi.sh`, Dienst `rorm-bot`); Updates: `src/` per scp, danach
-`node fix-config.js` und `sudo systemctl restart rorm-bot`. Im Launcher hinter *Einstellungen → Allgemein →
+nach 8 Rennen MMR. Punkte 15/11/7/2, Start-MMR 1000. Regeln und Streckenmarkierungen: `docs/RANKED.md`. Test ohne Discord: `cd ranked-bot && npm test`.
+Läuft auf einem Raspberry Pi (`ranked-bot/setup-pi.sh`, Dienst `rorm-bot`); Updates: `bash ~/ranked-bot/update.sh`
+(holt `main` von GitHub, behält Config und Datenbank). Im Launcher hinter *Einstellungen → Allgemein →
 Ranglisten-Funktionen anzeigen*.
 Worker braucht dafür das Secret `BOT_SECRET` (siehe `lobby-worker/README.md`).
 
